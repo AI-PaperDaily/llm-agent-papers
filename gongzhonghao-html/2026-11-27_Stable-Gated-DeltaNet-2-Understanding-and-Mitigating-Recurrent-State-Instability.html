@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stable Gated DeltaNet-2: Understanding and Mitigating Recurrent State Instability</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">Stable Gated DeltaNet-2: Understanding and Mitigating Recurrent State Instability</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-11-29</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>MemTensor等提出Stable GDN-2：对称擦除稳定循环状态，纯循环128K RULER +6.80pp</h1>
+<h2>一、引言</h2>
+<p>长上下文模型需要处理越来越长的历史信息。线性注意力将历史压缩到固定大小的循环状态中，使自回归解码时的状态存储不随上下文长度增长。Gated DeltaNet-2（GDN-2）在此基础上，为擦除旧内容和写入新内容分别引入细粒度门控，希望提高记忆更新和检索能力。</p>
+<p>但在长上下文训练中，GDN-2有时会出现损失变为NaN、训练无法继续的问题。问题并不只是写入过多信息：即使停止写入，已有状态仍可能在后续更新中持续放大。</p>
+<p>Stable GDN-2针对的是这一<strong>循环状态更新机制</strong>。它调整擦除旧内容的方向，并用受衰减控制的残差路径补充写入能力；在保留分块并行计算的同时，为状态增长提供理论约束。</p>
+<h2>二、核心方法</h2>
+<p>这项工作的目标是改进语言模型内部的线性注意力层，而不是改变语言模型的预测任务。训练时，模型读取打包后的长文本，用当前位置的信息预测下一个token；预测误差反向传播，更新包括门控投影在内的模型参数。每个线性注意力头在序列内持续更新循环状态，再用查询向量从状态中读取信息，供后续层计算预测结果。</p>
+<h3>为什么擦除旧内容也会放大状态</h3>
+<p>循环状态可以看作一个固定大小的键值记忆矩阵。GDN-2先对旧状态做衰减和擦除，再写入当前位置的键值信息。记状态为$\mathbf S_t$，归一化后的键为$\mathbf k_t$，值为$\mathbf v_t$；$\mathbf b_t$和$\mathbf w_t$分别是擦除门和写入门，$\mathbf D_t$是逐通道衰减矩阵，则更新为：</p>
+$$
+\mathbf S_t=
+\left[\mathbf I-\mathbf k_t(\mathbf b_t\odot\mathbf k_t)^\top\right]
+\mathbf D_t\mathbf S_{t-1}
++\mathbf k_t(\mathbf w_t\odot\mathbf v_t)^\top.
+$$
+
+<p>前一项处理已有记忆，后一项写入门控后的新值；更新后，查询向量$\mathbf q_t$通过$\mathbf S_t^\top\mathbf q_t$读取状态。</p>
+<p>关键问题在擦除项：它沿<strong>门控后的键</strong>读取待移除内容，却沿<strong>原始键</strong>修改状态。当两个方向不平行时，擦除操作不仅可能减弱某些分量，还可能把一个方向上的分量带入另一个方向，形成类似剪切的效果。</p>
+<p><img alt="图1：GDN-2与Stable GDN-2的擦除方向对比" src="https://arxiv.org/html/2611.34051v1/illustration.png" /></p>
+<p>令$\mathbf a=\mathbf b\odot\mathbf k$，并将它分解为沿$\mathbf k$及垂直于$\mathbf k$的分量，得到$\mathbf a=\mu\mathbf e_{\parallel}+\gamma\mathbf e_{\perp}$。在这两个方向构成的平面上，擦除操作可写为：</p>
+$$
+\mathbf T=
+\begin{pmatrix}
+1-\mu&-\gamma\\
+0&1
+\end{pmatrix}.
+$$
+
+<p>其中$\gamma$表示方向不一致带来的剪切：垂直分量被保留的同时，还会产生沿键方向的额外分量。</p>
+<p>这种<strong>非正规</strong>算子即使各特征值的绝对值不超过1，也可能放大某些输入方向。单步放大不意味着实际训练一定发散，但不同token诱导的更新方向可能连续对齐，使增益逐步累积。论文构造了合法的门控和键序列，证明有限写入一次后，即使不再写入，状态仍可能指数增长。</p>
+<h3>对称擦除与受衰减控制的写入</h3>
+<p>要消除这种放大，同时保留逐通道擦除门，Stable GDN-2将门控的平方根分别放到读取和修改两侧。令$\mathbf u_t=\sqrt{\mathbf b_t}\odot\mathbf k_t$，新的擦除算子为：</p>
+$$
+\mathbf A_t^{\mathrm{sym}}
+=\mathbf I-\mathbf u_t\mathbf u_t^\top.
+$$
+
+<p>读取和修改现在沿同一个方向进行，同时仍由$\mathbf b_t$控制各通道的擦除强度。</p>
+<p><img alt="图3：Stable GDN-2的对称擦除与残差写入" src="https://arxiv.org/html/2611.34051v1/framework.png" /></p>
+<p>只采用对称擦除会带来另一处约束：当某个通道的擦除门接近零，使用$\mathbf u_t$的基础写入也会接近零。为此，方法沿$\mathbf k_t-\mathbf u_t$增加残差写入，并用该通道的衰减量限制其幅度。记$\mathbf d_t$为衰减矩阵的对角元素，$\mathbf z_t=\mathbf w_t\odot\mathbf v_t$为门控后的值，完整更新为：</p>
+$$
+\mathbf r_t=\sqrt{1-\mathbf d_t^2}\odot(\mathbf k_t-\mathbf u_t),
+\qquad
+\mathbf S_t=\mathbf A_t^{\mathrm{sym}}\mathbf D_t\mathbf S_{t-1}
++(\mathbf u_t+\mathbf r_t)\mathbf z_t^\top.
+$$
+
+<p>衰减越弱，残差写入越小；衰减较强时，额外写入的空间更大。这样既能补充被擦除门抑制的写入，又能控制新路径引入的状态能量。</p>
+<p>在键经过归一化、门值和衰减值满足论文约束时，对称擦除及衰减组成的状态转移是<strong>非扩张的</strong>：没有新写入时，状态范数不会增长。若初始状态为零，且每个值向量都满足$\|\mathbf v_t\|_2\leq V$，持续写入时还有：</p>
+$$
+\|\mathbf S_T\|_F\leq\sqrt{\frac{3T}{2}}\,V.
+$$
+
+<p>这个上界允许状态随着新内容累积，但限制其增长为$O(\sqrt T)$；它并不意味着实际状态始终恒定，也不涵盖值向量无界的情况。</p>
+<h3>如何保留分块并行计算</h3>
+<p>训练长序列时，逐token串行更新会限制并行度。Stable GDN-2的状态转移仍具有适合分块计算的结构：每个位置有一个依赖旧状态的修正项，而残差写入由当前位置输入决定。</p>
+<p>因此，块内各位置的修正可以组织成一个下三角方程组；残差写入作为已知项加入计算，不改变该方程组的尺寸。各块可预先计算依赖自身输入的辅助量，再通过块边界传递循环状态并计算输出。固定块长和注意力头维度时，序列长度方向仍保持线性复杂度；代价是残差路径需要额外的矩阵乘法。</p>
+<h2>三、实验</h2>
+<p>实验使用约1.6B参数、20层的两类模型：纯循环模型全部采用线性注意力层；混合模型每三层线性注意力后接一层全注意力。模型从随机初始化开始，在ProLong数据上进行64K上下文预训练，使用下一token预测；状态在每个训练样本边界重置，在一个打包序列内部连续传播。主要性能比较使用相同训练协议和指定种子。</p>
+<p>首先，失稳诊断验证了理论机制是否出现在实际训练中。GDN-2在两种架构合计8次预训练运行中有3次出现NaN；单独的8次后训练运行中有4次失败。这些计数说明问题会跨训练阶段和架构出现，但并不代表每次运行都会失败。</p>
+<p>一次失败运行在训练第2,058步出现NaN。回放触发序列时，GDN-2的状态范数持续增长，并在第52,736个token处溢出；对照的GDN和KDA没有出现相同增长。</p>
+<p><img alt="图2(a)：失败运行与对照模型的训练损失" src="https://arxiv.org/html/2611.34051v1/01_training_loss.svg" /></p>
+<p><img alt="图2(b)：触发失败序列上的循环状态范数" src="https://arxiv.org/html/2611.34051v1/02_state_norm.svg" /></p>
+<p>为了区分新写入和状态传播的影响，回放保留前64个token的更新，随后将写入项设为零，同时固定提取出的键、门和衰减。结果GDN-2状态仍继续增长，而GDN和KDA的状态逐渐衰减。</p>
+<p><img alt="图2(c)：停止写入后的状态传播" src="https://arxiv.org/html/2611.34051v1/03_write_stop_state_norm.svg" /></p>
+<p>溢出前，GDN-2状态的有效秩还迅速接近1，表明能量集中到少数方向，状态矩阵的多个表示维度没有得到充分利用。甚至有成功完成预训练的运行，其记录到的最大状态元素仍达到$3.157\times10^{36}$：损失保持有限，不等于内部状态没有显著放大。</p>
+<p><img alt="图2(d)：状态有效秩随序列位置的变化" src="https://arxiv.org/html/2611.34051v1/04_effective_rank.svg" /></p>
+<p>接着，RULER测试比较长上下文检索能力，其中包含“从长文本中找出指定信息”等任务。纯循环模型在128K上下文下，Stable GDN-2的平均分为11.62，GDN-2为4.82，提升<strong>6.80pp</strong>；pp表示百分点。该测试长度超过64K训练长度，但绝对分数仍较低。混合模型在128K下则并非最佳：Stable GDN-2为8.78，$\beta$-Guard为10.52。</p>
+<p>常识任务和语言建模结果也体现了权衡。九项零样本任务中，混合模型的平均准确率从GDN-2的49.91%提高到50.53%，提升0.62个百分点；纯循环模型两者均为50.39%。WikiText困惑度方面，纯循环Stable GDN-2优于GDN-2，但混合设置下略逊于GDN-2。</p>
+<p>最后，消融实验检验残差写入和衰减控制的作用。以四项RULER检索任务在32K、64K和128K上的平均分衡量，完整方法为25.43；去掉残差写入降至22.22，保留残差但去掉衰减控制则降至13.53。这表明补充写入和控制其累积影响，在该实验中都对检索性能有贡献。</p>
+<p><img alt="图4：残差写入与衰减控制的消融结果" src="https://arxiv.org/html/2611.34051v1/ablation.svg" /></p>
+<p><strong>论文标题</strong>：Stable Gated DeltaNet-2: Understanding and Mitigating Recurrent State Instability</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2611.34051.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-11-27_Stable-Gated-DeltaNet-2-Understanding-and-Mitigating-Recurrent-State-Instability.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-11-27_Stable-Gated-DeltaNet-2-Understanding-and-Mitigating-Recurrent-State-Instability.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
