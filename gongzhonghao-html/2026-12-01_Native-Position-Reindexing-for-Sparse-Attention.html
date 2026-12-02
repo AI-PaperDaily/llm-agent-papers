@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Native Position Reindexing for Sparse Attention</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">Native Position Reindexing for Sparse Attention</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-03</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>腾讯 RiRoPE：训练时重排稀疏注意力位置，64K RULER提升6.14分</h1>
+<h2>一、引言</h2>
+<p>长上下文模型需要从大量历史 token 中找到与当前预测相关的信息。<strong>稀疏注意力</strong>通过限制每个查询能看到的 token 数量，降低注意力计算量，也避免参与 softmax 的 token 随上下文长度持续增加。</p>
+<p>但计算量减少，并不意味着位置问题得到解决。常见的位置编码 RoPE 仍使用 token 在原始序列中的位置：即使查询只选中少量历史 token，其中某个 token 与查询之间的距离仍可能很大。模型因此需要处理训练中很少见、甚至没见过的位置距离。</p>
+<p>RiRoPE 改变的是稀疏注意力中的位置分配方式：对每个查询选中的 token，按原顺序重新连续编号，让被跳过的 token 不再计入距离。这一规则从继续预训练开始就参与注意力计算，推理时也保持一致，使模型能够学会使用重排后的位置。</p>
+<h2>二、核心方法</h2>
+<p>RiRoPE 不决定哪些 token 值得关注，而是接收稀疏注意力的选择结果，再为选中的 token 分配位置。验证中，研究者从稠密注意力的 OLMo-3-7B 检查点出发，将部分注意力层改为块稀疏形式，再用语言模型训练数据继续预训练：模型预测下一个 token，语言建模损失同时更新主干模型和负责选块的索引器。RiRoPE 本身不增加可学习参数。</p>
+<h3>把距离定义在选中的上下文里</h3>
+<p>假设查询位于原序列位置 10，它选中了位置 0、3、9、10。普通位置编码仍认为位置 3 与查询相距 7；重排后，这四个位置依次编号为 0、1、2、3，两者的距离变成 2。原始顺序和因果关系没有改变，改变的是被跳过位置是否计入距离。</p>
+<p>对查询 $i$，记其选中的位置集合为 $\mathcal A(i)$，其中包含查询自身，且最多有 $B$ 个位置。位置 $j$ 在该查询下的新编号，是它在选中集合中的顺序；相对距离则是 $j$ 之后、$i$ 之前及自身被选中的位置数：</p>
+$$
+\pi_i(j)=\sum_{j'=0}^{j}\mathbb I[j'\in\mathcal A(i)]-1,
+\qquad
+\delta_{ij}=\pi_i(i)-\pi_i(j)
+=\sum_{j'=j+1}^{i}\mathbb I[j'\in\mathcal A(i)].
+$$
+
+<p>因此，$\delta_{ij}$ 最大为 $B-1$，不再随完整序列长度增长；没有跳过任何位置时，这一规则退化为普通编号。</p>
+<p><img alt="图2：串行推理与并行训练中的位置重排" src="https://arxiv.org/html/2611.37952v1/dypi_serial_parallel.svg" /></p>
+<p>图2展示了训练时的重要区别：一个批次中有多个查询并行计算，同一个 key 被不同查询选中时，可能对应不同的新编号。图中的多行是查询各自看到的逻辑视图，并非必须复制多份 KV。</p>
+<p>RiRoPE 将这个规则用于 RoPE。设 $\boldsymbol q_i$ 和 $\boldsymbol k_j$ 分别为查询、键向量，$R$ 为 RoPE 旋转，$D$ 为向量维度，则选中位置之间的注意力分数为：</p>
+$$
+a_{ij}=\frac{\boldsymbol q_i^\top R(-\delta_{ij})\boldsymbol k_j}{\sqrt D}.
+$$
+
+<p>这意味着 RoPE 使用的是<strong>选中集合中的相对距离</strong>，而不是原始序列距离；位置重排规则本身并不限定只能用于 RoPE。</p>
+<h3>让模型同时学会选块和使用新位置</h3>
+<p>实验使用的稀疏注意力先把 KV 序列切成连续块。一个轻量索引器根据查询和键计算匹配分数，在每个块内取最高分，再选出得分最高的历史块；查询所在块也会保留，并按因果关系屏蔽未来位置。随后，注意力只在这些选中块内计算，RiRoPE 对其中的 token 连续编号。</p>
+<p>选块需要通过训练变得有用，但 top-$k$ 的块编号是离散的。研究者采用带计数修正的 <strong>LogGate</strong>：把选中块的索引分数转成注意力中的加性偏置，使语言建模损失能够通过被选中块的偏置训练索引器。</p>
+<p>对于选中的历史块集合 $\mathcal I_i$，令 $\kappa_i=|\mathcal I_i|$，块 $c$ 的索引分数为 $s_{ic}$。历史块的偏置和最终注意力权重分别为：</p>
+$$
+\eta_{ic}=s_{ic}-\log\sum_{d\in\mathcal I_i}\exp(s_{id})+\log\kappa_i,
+\qquad
+p_{ij}=\frac{\exp(a_{ij}+\eta_{i,c(j)})}
+{\sum_{v\in\mathcal A(i)}\exp(a_{iv}+\eta_{i,c(v)})}.
+$$
+
+<p>其中，$c(j)$ 表示位置 $j$ 所在的块，查询自身所在块的偏置为 0；计数修正使历史块分数相等时，它们的门控值为 1，避免仅因选中块数量变化而偏向自身块。</p>
+<p>在 RiRoPE 变体中，索引器不使用显式位置编码，先完成选块；主注意力再对选中 token 使用重排后的 RoPE。这样，选择结果既决定模型能读取哪些内容，也决定这些内容之间的位置距离。</p>
+<h3>复用旋转结果，保留矩阵乘法效率</h3>
+<p>位置依赖查询后，直接实现会遇到工程问题：同一个 key 可能需要为多个查询分别旋转。若把这些结果全部存下来，会带来很大的中间内存开销；即使把旋转融合进算子，逐对计算也难以发挥 GPU 矩阵乘法的效率。</p>
+<p>块稀疏结构提供了复用机会。RiRoPE 保留块内 token 的间距，只压缩未选中块造成的间隔。因此，key 可以只按<strong>块内偏移</strong>旋转一次；跨块距离则通过旋转查询来表示。设块大小为 $b$，$n_{i,\beta}$ 为查询 $i$ 与选中块 $\beta$ 之间更靠近查询的选中块数，则：</p>
+$$
+\tilde{\boldsymbol k}_j=R(j\bmod b)\boldsymbol k_j,\qquad
+\hat{\boldsymbol q}_i^{(\beta)}
+=R(b)^{n_{i,\beta}}R(i\bmod b)\boldsymbol q_i,\qquad
+a_{ij}=\frac{\langle\hat{\boldsymbol q}_i^{(\beta)},\tilde{\boldsymbol k}_j\rangle}{\sqrt D}.
+$$
+
+<p>同一块的 key 可以复用旋转结果；从近到远访问时，每跨过一个选中的块，查询才增加一次块间旋转，被跳过的块不增加距离。</p>
+<p><img alt="图3：块稀疏注意力与共享KV注意力中的旋转复用" src="https://arxiv.org/html/2611.37952v1/dyrope_sharing_constraints_compact.svg" /></p>
+<p>图3左侧对应实验采用的块稀疏多头注意力：不同查询可选择不同块，但块内旋转后的 key 能在同一注意力头的查询之间复用。右侧是另一条适用路径：如果多个头共享 KV 且共享同一查询的选中集合，可以把查询对应的 key 旋转一次，再跨头复用。两种路径都需要相应的结构条件；对缺少块结构或头间共享的任意稀疏选择，仍可能退化为逐对计算。</p>
+<h2>三、实验</h2>
+<p>实验考察的是同等继续预训练条件下的位置编码效果。所有模型从 OLMo-3-7B 的同一检查点出发，先用约 50B token 进行 8K 上下文的中期训练，再用约 50B token 扩展到 64K。模型共 32 层，其中 24 层保留 4,096 token 滑动窗口；稀疏变体仅在其余 8 个全局层使用相同的块稀疏架构和注意力预算。</p>
+<p>64K 对比中，Sparse-RoPE 使用原始位置，并通过 YaRN 将 RoPE 适配到训练长度；RiRoPE 不使用位置缩放。<strong>RULER</strong> 主要测试受控长度下的信息检索，<strong>HELMET</strong> 则包含更贴近实际应用的长上下文任务。RiRoPE 的 RULER 从 74.10 提升到 80.24，增加 <strong>6.14 个百分点</strong>；HELMET 从 42.97 提升到 47.37，增加 <strong>4.40 个百分点</strong>。</p>
+<p><img alt="图1：位置重排规则及不同上下文长度下的RULER结果" src="https://arxiv.org/html/2611.37952v1/teaser.svg" /></p>
+<p>图1右侧进一步检验长度外推：超过 64K 后，模型没有继续训练，也没有重新调整位置编码。在 512K、即训练长度的 8 倍处，RiRoPE 的 RULER 为 72.17，约保留其 64K 分数的 90%；同条件下 Sparse-RoPE 加 YaRN 为 15.21，不使用显式位置编码的 Sparse-NoPE 为 70.63。结果说明，在这组检索评测中，RiRoPE 的优势并不只来自达到 64K 训练长度。</p>
+<p>最后，消融比较了<strong>训练时就使用重排</strong>与仅在推理时切换到重排。256K RULER 上，前者高出 21.24 分，支持一个关键判断：连续编号不只是推理阶段的位置修补，让模型在训练中适应选中集合形成的距离，同样重要。</p>
+<p><strong>论文标题</strong>：Native Position Reindexing for Sparse Attention</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2611.37952.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-01_Native-Position-Reindexing-for-Sparse-Attention.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-01_Native-Position-Reindexing-for-Sparse-Attention.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
