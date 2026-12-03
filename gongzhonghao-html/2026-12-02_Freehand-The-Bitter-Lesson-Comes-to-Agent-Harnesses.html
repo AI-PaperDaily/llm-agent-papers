@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Freehand: The Bitter Lesson Comes to Agent Harnesses</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">Freehand: The Bitter Lesson Comes to Agent Harnesses</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-04</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>微软Freehand：将Agent执行决策交还模型，对比原厂平均成本下降49%</h1>
+<h2>一、引言</h2>
+<p>同一个大模型，接入不同的Agent运行框架，完成任务的方式可能截然不同。框架不仅负责调用模型和执行工具，还常常预先规定工作流程、提供专用工具，并在上下文接近上限时自动压缩历史。</p>
+<p>这些安排原本是为了帮助模型减少错误，但固定规则未必适合每个任务。例如，统一的命令超时能避免进程卡住，却也可能打断本来需要运行数分钟的计算，迫使Agent反复轮询。</p>
+<p>Freehand研究的问题是：当模型已经具备较强的规划和编程能力，框架是否仍需要替它做这些决定？它保留Agent运行所需的基本循环，却把任务策略、命令等待时间和上下文整理交给模型，并提供相应的操作能力和资源反馈。实验显示，这种取舍对前沿模型有利，但较弱模型仍可能更依赖原有框架的引导。</p>
+<h2>二、核心方法</h2>
+<p>Freehand不是新模型，也不训练模型参数，而是一种<strong>Agent运行框架</strong>。收到任务后，框架把任务和历史信息交给模型；模型选择执行命令，框架运行命令并返回结果；模型再根据结果继续行动，直到不再调用工具并给出最终回复。</p>
+<p>这一循环与常见Agent相似，区别在于循环中的决策权：Freehand不预设解题步骤，也不替模型决定何时压缩上下文。图2对比了两类框架的模型侧接口。</p>
+<p><img alt="图2：主流Agent框架与Freehand的设计对比" src="https://arxiv.org/html/2612.02442v1/fig2_method.png" /></p>
+<h3>让模型决定如何行动</h3>
+<p>Freehand用一段约200词的提示说明运行环境：模型可以使用什么接口、如何修改历史，以及状态信息包含什么。提示不要求遵循固定的“调查—计划—执行”流程，也不在运行中反复注入行为提醒。</p>
+<p>行动接口只有一个：<code>bash(command, timeout_s?)</code>。模型既可以调用已有系统工具，也可以按任务需要编写脚本、组合命令，并为每次命令设置等待时间。例如，长计算可以在一次调用中等待完成，而不是受到统一短超时限制后反复检查进度。</p>
+<p>这里的关键不是简单地“只留一个工具”，而是把<strong>操作粒度和等待时间</strong>交还模型。模型可以将多个文件处理步骤写成脚本，也可以根据命令输出改变后续计划；框架只负责执行并返回观察结果。</p>
+<h3>让模型管理上下文，并看见资源消耗</h3>
+<p>仅有Shell还不够：如果历史只能不断追加，模型仍无法决定保留什么。Freehand将当前会话历史暴露为可编辑的<code>transcript.json</code>文件。模型可以通过Shell删除过时输出、整理已完成子任务的信息，或先把中间结果保存到磁盘，再精简对话历史。</p>
+<p>文件使用模型提供方原生的消息格式。因此，具备视觉能力的模型还可以把截图编码为图片消息块，写入历史，在下一轮查看；图片不再需要时再将其移除。这使视觉观察也能经过同一个Shell接口完成，而不必为Agent增加专用图片查看工具。</p>
+<p>每轮结束后，框架还报告轮次、当前上下文大小、累计Token、费用和耗时。这个<strong>资源仪表</strong>只提供状态，不规定模型何时整理历史：短任务可以不做额外管理，长任务则可以在合适的阶段清理。</p>
+<p>自主决策不等于取消安全边界。Freehand将权限、隔离和总预算留给宿主环境控制；实验中的Shell运行在隔离容器或虚拟机内，并使用受限凭据。</p>
+<h2>三、实验</h2>
+<p>研究者用五类任务检验同一套Freehand接口：终端系统与安全、科学计算、研究工程、桌面GUI和企业工作流。GPT-6-astra与Claude Opus 5.5覆盖全部五项测试，Gemini 4 Carbon参与Terminal-Bench 4，共形成<strong>11组模型—基准组合</strong>。各框架使用相同容器和官方验证器，模型均采用高推理强度，每项测试运行2—5轮。</p>
+<p>主要比较对象包括各模型的原厂框架，以及OpenCode、Pi和DeepSeek Harness。评分采用各基准的官方得分，成本按统一价格计算；运行时间经过硬件、并发和API速度差异的归一化。</p>
+<p>在全部11组设置中，Freehand的得分均高于对应原厂框架，且单任务成本更低：平均得分提高<strong>5.1个百分点</strong>，平均成本从7.34美元降至3.73美元，下降49%。仅看GPT和Claude的10组设置，Freehand平均得分为63.2%，原厂框架为58.4%；平均成本分别为3.23美元和6.70美元。</p>
+<p><img alt="图3：两个模型在五项基准上的平均得分、成本与运行时间" src="https://arxiv.org/html/2612.02442v1/fig_means.svg" /></p>
+<p>Freehand在这10组中的归一化平均运行时间也最低，但并非每项任务都更快。例如，在GPT-6-astra的Terminal-Bench Science上，Freehand平均耗时58.9分钟，Codex为35.3分钟。速度优势因此应理解为平均结果，而不是逐项保证。</p>
+<p><strong>性能改善来自哪里？</strong>研究者在同一个Freehand循环内做消融，以减少运行器差异的影响。将自主上下文管理替换为90%窗口阈值触发的自动压缩后，两个测试上的准确率变化不显著，但Agents’ Last Exam和Terminal-Bench 4的单任务成本分别上升19%和7%。这表明，自主管理历史在这些设置中主要带来额外的成本节省。</p>
+<p>相反，保留Freehand循环和自主记忆、重新加入Codex提示与专用工具后，Agents’ Last Exam得分从67.5%降至63.7%，成本从1.92美元升至3.23美元。该实验同时改动了提示和工具，因此能支持二者组合的影响，不能单独归因于其中一项。</p>
+<p><img alt="图4：在同一运行循环内消融上下文管理及原厂提示和工具" src="https://arxiv.org/html/2612.02442v1/fig2_ablation.svg" /></p>
+<p>轨迹分析也显示了自主记忆的作用。在一个科学计算任务中，Freehand在子任务边界六次整理历史，把上下文峰值控制在48.7K Token；对应Codex轨迹增长至241.6K。短任务则不一定需要这项操作：AutomationBench中，99.8%的任务没有编辑历史。</p>
+<p><img alt="图6：不同任务的上下文编辑情况及一组运行轨迹" src="https://arxiv.org/html/2612.02442v1/fig4_dynamics.svg" /></p>
+<p>单次案例则说明了固定超时的代价：在Terminal-Bench 4的一个优化任务中，Freehand设置较长等待时间，以42次调用完成；同样只提供Bash的mini-swe-agent受30秒超时限制，产生334次轮询，共调用403次。这个案例不能代表所有任务，但说明<strong>工具数量相同，不代表模型拥有相同控制权</strong>。</p>
+<p><img alt="图7：专用工具、固定超时和提示约束的轨迹案例" src="https://arxiv.org/html/2612.02442v1/fig5_cases.png" /></p>
+<p>最后，研究者用Terminal-Bench 4检验模型能力是否改变框架的作用。三款较低层级模型搭配各自原厂框架时，得分比Freehand高5.1—6.7个百分点；在所测三款前沿模型上，排序则反转。结果支持“引导对较弱模型有帮助、对更强模型可能形成约束”的判断，但交叉点仍取决于模型、任务和具体框架，不能据此认定所有预设规则都应移除。</p>
+<p><img alt="图5：不同能力层级模型下原厂框架与Freehand的对比" src="https://arxiv.org/html/2612.02442v1/fig_scale.svg" /></p>
+<p><strong>论文标题</strong>：Freehand: The Bitter Lesson Comes to Agent Harnesses</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.02442.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-02_Freehand-The-Bitter-Lesson-Comes-to-Agent-Harnesses.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-02_Freehand-The-Bitter-Lesson-Comes-to-Agent-Harnesses.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
