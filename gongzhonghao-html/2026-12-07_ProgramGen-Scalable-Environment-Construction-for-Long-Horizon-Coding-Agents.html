@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProgramGen: Scalable Environment Construction for Long-Horizon Coding Agents</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">ProgramGen: Scalable Environment Construction for Long-Horizon Coding Agents</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-09</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>ProgramGen：将真实仓库转成双模式训练环境，DeepSWE解决率提升18.6pp</h1>
+<h2>一、引言</h2>
+<p>长程编码任务要求 Agent 从需求出发完成架构设计、实现、运行和调试，而不只是修改已有仓库中的一处问题。训练这类能力，需要足够复杂的项目，也需要清晰的目标、可运行的工作区和可靠的自动评分。</p>
+<p>真实仓库包含丰富的工程问题，但不能直接变成训练环境：原始代码可能泄露答案，项目依赖不一定能安装，已有测试也未必足以评价独立实现。已有构造流程通常只覆盖从规格重建项目，或根据参考程序复现行为其中一种任务，较少比较两类数据的训练作用。</p>
+<p>ProgramGen 针对的是<strong>训练环境构造</strong>环节：它从真实仓库生成两类可验证的重建任务，再由教师 Agent 解题，收集轨迹对模型进行监督微调。实验不仅检验重建能力，也观察从零开发的训练能否迁移到已有仓库和终端任务。</p>
+<h2>二、核心方法</h2>
+<p>ProgramGen 先把仓库变成可运行的任务，再生成任务材料并验证评分器。通过验收后，教师 Agent 在隔离工作区中编码、执行命令和调试；隐藏测试对最终提交评分，符合条件的交互轨迹用于训练模型。<strong>环境构造本身不更新模型参数</strong>，参数更新发生在后续的监督微调阶段。</p>
+<h3>从仓库构造两类重建任务</h3>
+<p>每个任务由起始工作区、任务说明、隐藏评分器和可选的参考程序组成：</p>
+$$\mathcal{E}=(W,C,V,O)$$
+
+<p>其中，$W$ 是工作区，$C$ 是说明，$V$ 是隐藏评分器，$O$ 是只能查询的参考程序；正向任务不提供 $O$。</p>
+<p><img alt="图3：ProgramGen从仓库构造正向和逆向任务" src="https://arxiv.org/html/2612.03336v1/programgen_modes.svg" /></p>
+<p><strong>正向模式</strong>要求 Agent 根据规格从零实现项目。ProgramGen 保留仓库原有测试作为隐藏评分器，由构造 Agent 阅读代码和测试，撰写与测试对齐的规格。规则程序提取测试涉及的导入路径、函数签名和属性，再检查规格是否覆盖这些接口。</p>
+<p>原仓库必须至少运行 20 个测试，参考实现通过率不低于 90%；Python 项目还要求测试覆盖至少 50% 的源码行。解题 Agent 只看到规格、项目骨架和依赖，看不到源码与测试。这样，任务主要考察的是把明确接口和功能要求组织成可工作的项目。</p>
+<p><strong>逆向模式</strong>要求 Agent 复现一个看不到源码的命令行程序。Agent 获得使用文档和查询接口，可以提交参数与输入，观察参考程序的输出和退出码，再自行实现替代品。参考程序运行在独立受限容器中，不能被读取或直接调用来充当提交结果。</p>
+<p>逆向任务不能直接使用原仓库测试，因此构造 Agent 会探测参考程序并编写行为测试。每条保留的测试都要在参考程序上连续通过两次，并拒绝全部八种固定的简单伪实现，例如空输出或回显输入的程序。最终任务至少需要 200 条有效测试，覆盖八类行为。</p>
+<h3>验收评分器，并减少构造成本</h3>
+<p>任务生成后，ProgramGen 在新的离线容器中重放评分：参考实现运行两次，正向两次均需达到 90% 分数，逆向均需达到满分；伪提交也必须无法达到相应门槛。评分按通过测试数计算，未运行的测试计为失败，避免通过跳过测试抬高分数。</p>
+<p>隔离检查还会排查工作区和镜像中的原始源码、隐藏测试、仓库历史及已安装的目标包。逆向模式还要确认查询服务与直接运行参考程序的结果一致。通过这些检查的任务才会被打包，供教师 Agent 使用。</p>
+<p>成本控制贯穿构造过程：先构建仓库，无法运行的候选不进入任务生成；生成后仅修复验证失败的部分；依赖安装、接口提取和验收检查则尽量交给规则程序。修复次数和运行时间都有上限，耗尽预算的候选直接拒绝。</p>
+<h3>用教师轨迹训练模型</h3>
+<p>教师 Agent 使用 OpenHands 工具，在任务环境中反复读取说明、编辑文件、执行命令，并依据运行结果修正实现；逆向任务还包括查询参考程序。最终隐藏评分器给提交打分，轨迹同时保留行动和环境反馈。</p>
+<p>主实验使用 DeepSeek-V4.1-Flash-1017 收集轨迹，每个环境保留一条有完整记录、提交和评分的轨迹。构造流程审计源码、参考程序和隐藏测试泄露等违规行为；存在基础设施故障或确认违规的轨迹被丢弃。格式错误、被禁止的尝试和反复无效操作仍可留在上下文中，但训练时不给这些回合计算损失；有助于后续修复的编译错误等反馈则保留监督。</p>
+<p>筛选后的两类轨迹用于对 <strong>Qwen3.8-27B 全参数监督微调</strong>。训练监督未屏蔽的助手推理和工具调用；YaRN 将上下文扩展到约 524K token，使长轨迹可以整体放入上下文。主实验采用超过 0.9 的评分门槛，但不要求教师实现通过所有测试。</p>
+<h2>三、实验</h2>
+<p>首先看构造效率。完整生产流程处理了 9.8 万个正向候选仓库和 8.8 万个逆向候选仓库，最终验收率分别为 6.0% 和 9.2%；大量候选在构建阶段被淘汰。即使已经能构建，逆向候选也常因有效行为测试不足 200 条而失败。</p>
+<p><img alt="图2：两种模式的候选仓库构建与验收比例" src="https://arxiv.org/html/2612.03336v1/programgen_cost_a.svg" /></p>
+<p>把被拒绝候选的开销也计入后，每个验收环境平均消耗约 300 万正向合成 token，逆向则为 2900 万。逆向需要生成测试并多轮查询参考程序，不能直接继承仓库测试。</p>
+<p><img alt="图2：计入被拒绝候选后的环境构造Token成本" src="https://arxiv.org/html/2612.03336v1/programgen_cost_b.svg" /></p>
+<p>最终发布的 6,122 个环境中，正向为 2,142 个，逆向为 3,980 个。正向项目均为 Python，源码行数中位数约 1,600；逆向覆盖更大的编译语言程序，中位数约 6,700 行。</p>
+<p><strong>训练是否有效</strong>：主实验使用 2,585 条双模式教师轨迹微调 Qwen3.8-27B。NL2Repo 和 ProgramBench 的指标是各任务测试通过率的平均值；其余任务使用解决率。下表中的 pp 表示百分点。</p>
+<div class="table-wrapper"><table>
+<thead>
+<tr>
+<th>评测</th>
+<th style="text-align: right;">基座模型</th>
+<th style="text-align: right;">ProgramGen-27B</th>
+<th style="text-align: right;">变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NL2Repo 平均通过率</td>
+<td style="text-align: right;">39.3%</td>
+<td style="text-align: right;">46.6%</td>
+<td style="text-align: right;">+7.3pp</td>
+</tr>
+<tr>
+<td>ProgramBench 平均通过率</td>
+<td style="text-align: right;">48.0%</td>
+<td style="text-align: right;">61.0%</td>
+<td style="text-align: right;">+13.0pp</td>
+</tr>
+<tr>
+<td>DeepSWE 解决率</td>
+<td style="text-align: right;">41.6%</td>
+<td style="text-align: right;">60.2%</td>
+<td style="text-align: right;">+18.6pp</td>
+</tr>
+<tr>
+<td>Terminal-Bench 2.1 解决率</td>
+<td style="text-align: right;">60.7%</td>
+<td style="text-align: right;">70.8%</td>
+<td style="text-align: right;">+10.1pp</td>
+</tr>
+<tr>
+<td>SWE-bench Pro V2 Hard 解决率</td>
+<td style="text-align: right;">76.5%</td>
+<td style="text-align: right;">84.3%</td>
+<td style="text-align: right;">+7.8pp</td>
+</tr>
+</tbody>
+</table></div>
+<p><img alt="图1：ProgramGen轨迹微调前后的评测结果" src="https://arxiv.org/html/2612.03336v1/programgen_scores.svg" /></p>
+<p>迁移结果尤其值得注意：训练数据只有从零重建任务，但 DeepSWE 中许多任务是在已有仓库里跨多个文件实现新功能。与此同时，NL2Repo 的<strong>全部测试通过</strong>任务比例仍为 4.8%，说明平均通过率提高并不等于完整解决率同步提高。</p>
+<p><strong>两种任务是否互补</strong>：在单独的数据规模实验中，使用相同基座和 1,000 条轨迹，纯正向训练在 NL2Repo 达到 42.6%，纯逆向达到 40.2%，各取 500 条的混合训练达到 47.9%。在 ProgramBench 上，纯逆向为 61.6%，混合为 60.6%，纯正向为 55.0%。这表明匹配评测输入形式的训练通常更有优势，而混合数据改善了跨任务表现，但并非每项都优于最佳单模式。</p>
+<p><img alt="图6：不同训练数据组合的NL2Repo表现" src="https://arxiv.org/html/2612.03336v1/programgen_scaling_a.svg" /></p>
+<p><img alt="图6：不同训练数据组合的ProgramBench表现" src="https://arxiv.org/html/2612.03336v1/programgen_scaling_b.svg" /></p>
+<p><img alt="图6：训练数据组合图例" src="https://arxiv.org/html/2612.03336v1/programgen_scaling_legend.svg" /></p>
+<p>最后，评分器质量仍限制着训练信号。变异测试在参考实现中注入单个故障：对测试<strong>实际执行到的代码</strong>，正向和逆向评分器分别检出 75.9% 和 77.1% 的变异；但计算所有被评分变异时，比例降为 58.6% 和 31.7%。逆向黑盒测试在大型程序中覆盖的代码更少，说明大量行为测试仍不能保证触及程序的全部功能。</p>
+<p><img alt="图5：评分器对全部变异及已执行代码中变异的检出率" src="https://arxiv.org/html/2612.03336v1/programgen_quality_b.svg" /></p>
+<p><img alt="图5：不同规模逆向任务的测试行覆盖率" src="https://arxiv.org/html/2612.03336v1/programgen_quality_c.svg" /></p>
+<p><img alt="图5：环境质量分析图例" src="https://arxiv.org/html/2612.03336v1/programgen_quality_legend.svg" /></p>
+<p><strong>论文标题</strong>：ProgramGen: Scalable Environment Construction for Long-Horizon Coding Agents</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.03336.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-07_ProgramGen-Scalable-Environment-Construction-for-Long-Horizon-Coding-Agents.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-07_ProgramGen-Scalable-Environment-Construction-for-Long-Horizon-Coding-Agents.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
