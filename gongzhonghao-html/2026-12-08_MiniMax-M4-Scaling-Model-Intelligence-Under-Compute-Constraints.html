@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiniMax-M4: Scaling Model Intelligence Under Compute Constraints</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">MiniMax-M4: Scaling Model Intelligence Under Compute Constraints</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-10</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>MiniMax-M4：模型与系统协同扩展强化学习，30项评测中27项领先所列开放权重模型</h1>
+<h2>一、引言</h2>
+<p>长任务 Agent 不仅需要生成答案，还要反复读取文件、调用工具、观察结果并修正行动。任务进行得越久，上下文和 KV 缓存越大，推理吞吐越容易受到显存容量限制；而强化学习需要生成大量这样的交互轨迹，推理成本也会反过来限制训练规模。</p>
+<p>MiniMax-M4 针对的是这个训练与推理共同面对的算力约束。它采用模型和系统协同设计，减少长上下文注意力的访存压力；后训练则先在多个集群上并行训练领域专家，再将能力合并到一个模型中。最终模型为开放权重多模态 MoE，总参数量 2.74T，每个 token 激活 66B，支持 1M token 上下文。</p>
+<h2>二、核心方法</h2>
+<p>M4 的开发过程从文本、图像和视频联合预训练开始：先在 24K 上下文训练，再逐步扩展到 192K 和 1M，同时加入 Agent 轨迹；随后用轨迹为主的数据进行监督微调，得到后训练的共同起点。之后，28 个领域专家分别通过环境反馈接受强化学习，再由一个学生模型学习各专家的能力。</p>
+<p><img alt="图2：M4 的模型系统基础与专家并行训练、统一蒸馏流程" src="https://arxiv.org/html/2612.11484v1/Intro_rl_v4.svg" /></p>
+<h3>用稀疏注意力和 SSD 扩大可用上下文</h3>
+<p>输入 M4 的文本、图像和视频首先被转换为统一序列：视觉编码器处理图像或视频帧，压缩后的视觉表示与文本嵌入交错，再进入共享的语言模型。模型各层使用 <strong>MiniMax Sparse Attention 2（MSA2）</strong>，不对全部历史 token 计算主注意力，而是先选出相关历史块。</p>
+<p><img alt="图3：MSA2 的索引分支、主注意力分支与 MoE 路由" src="https://arxiv.org/html/2612.11484v1/M4_arch_v2.svg" /></p>
+<p>MSA2 将历史序列按 16 个 token 分块。轻量索引分支先把每四个索引键压缩成一个代表，再为每个候选块计算分数；128 个主注意力头共享选出的 128 个块，并对其中的原始 KV 计算精确 softmax 注意力。首块和局部块始终保留。</p>
+<p>设 $\mathbf q^I_{h,i}$ 是位置 $i$ 的索引查询，$\bar{\mathbf k}^I_{\mathcal W}$ 是块内压缩后的索引键，$d_I$ 是索引维度，选块过程为：</p>
+$$
+\operatorname{score}(i,b)=
+\max_{h\le H_I}\max_{\mathcal W\subseteq\mathcal B_b}
+\frac{\langle\mathbf q^I_{h,i},\bar{\mathbf k}^I_{\mathcal W}\rangle}{\sqrt{d_I}},
+\qquad
+\mathcal A_i=\operatorname{TopK}_b(\operatorname{score}(i,b),k).
+$$
+
+<p>这意味着每个块由其最匹配的索引头和压缩窗口决定分数，主分支只读取选中的块。索引分支在训练时与主干梯度分离，通过 KL 损失学习贴近主注意力的分布。</p>
+<p>主分支还让 128 个查询头共享一个 KV 头，降低缓存占用并提高每次读取 KV 的复用率。16-token 块既比大块选择更精细，也避免逐 token 读取造成的碎片化；在 8 位 KV 表示下，一个块恰好对应一个 4 KiB SSD 页。</p>
+<p>长会话仍需保存完整历史，因为后续查询可能选择不同的块。<strong>MFlashKV</strong> 将完整历史放在 SSD，显存保留压缩索引、固定的首块和局部块，以及已缓存的历史块。MSA2 提前两层算出目标层的选块结果，使系统能在前面的计算期间异步读取缺失数据。</p>
+<p><img alt="图11：MFlashKV 利用提前选块，将 SSD 读取与模型计算重叠" src="https://arxiv.org/html/2612.11484v1/MFLashKV-overview.svg" /></p>
+<p>这里的关键是隐藏读取等待，而不是改变模型选择：如果数据未及时到达，目标层仍要等待所选块就绪。</p>
+<h3>从可验证任务训练领域专家</h3>
+<p>有了可运行长轨迹的基础，后训练还需要持续提供任务。<strong>MSynth</strong> 将任务组织为三部分：用户目标 Query、包含文件和工具的隔离环境 World，以及对策略隐藏的评分器 Verifier。例如，编码 Agent 接收仓库和需求，循环执行读文件、修改代码和运行命令；测试结果成为最终奖励。</p>
+<p><img alt="图14：MSynth 将任务构造、针对性数据生成和验证修订连接起来" src="https://arxiv.org/html/2612.11484v1/msynth-overview.png" /></p>
+<p>任务来源既包括真实仓库和历史变更，也包括能力薄弱类别及经处理的失败案例。候选任务进入 <strong>Mill</strong>：不同角色分别编写替代解、盲解任务和审查结果，再用机械测试检查正确解是否被拒、错误解是否通过。这样做是为了缩小任务要求与评分器之间的偏差，减少奖励作弊。</p>
+<p>28 个专家从同一监督微调检查点出发，各自在领域任务上采样轨迹。环境给出工具返回和最终奖励，训练器根据奖励计算优势，使用带截断重要性权重的策略梯度更新专家参数。不同领域的评分依据不同：编码看测试结果，计算机操作看最终环境状态，性能优化则先检查正确性。</p>
+<p>为了控制推理成本，M4 同时惩罚过长推理和过多交互轮次。对同一任务和推理档位下的一组轨迹，长度和轮次先减去各自的低分位数基线，再计算惩罚：</p>
+$$
+r^{\mathrm{eff}}_{b,j}=
+-\min\left\{C_{\max},\;
+k(b)\left(
+\frac{[\ell_{b,j}-q^\ell_{x,b}]_+}{L_{\mathrm{norm}}}
++\gamma\frac{[n_{b,j}-q^n_{x,b}]_+}{N_{\mathrm{norm}}}
+\right)\right\}.
+$$
+
+<p>其中 $\ell$ 和 $n$ 分别是推理 token 数与交互轮数，$k(b)$ 随推理档位调整，$C_{\max}$ 限制扣分上限。相对组内基线计算有助于区分长尾轨迹；二元奖励下令 $C_{\max}<1$，还能保证成功轨迹不会因效率惩罚排在失败轨迹之后。</p>
+<h3>让学生在自己的轨迹上学习多个专家</h3>
+<p>领域专家分别擅长不同任务，但部署时需要一个统一模型。<strong>多教师在策略蒸馏（MOPD）</strong>先让学生与环境交互，生成包含模型输出、工具返回和观察结果的轨迹；再按任务领域选择对应的冻结专家，让它对学生实际生成的 token 评分。</p>
+<p>专家不需要自己再跑一遍环境，也不需要输出完整词表概率。对于学生采样的 token $y_t$，专家与学生的对数概率差经截断后，直接作为该 token 的蒸馏优势：</p>
+$$
+\Delta_t^{(d)}
+=\log\pi_{E_d}(y_t\mid x,y_{<t})
+-\log\pi_{\mathrm{roll}}(y_t\mid x,y_{<t}),
+\qquad
+A_t^{(d)}=\operatorname{clip}(\Delta_t^{(d)},-c_A^-,c_A^+).
+$$
+
+<p>这个信号表示：在学生实际到达的上下文里，专家相对学生有多认可该动作。训练目标继续使用 CISPO，并以蒸馏优势替代任务优势：</p>
+$$
+\mathcal L_{\mathrm{MOPD}}=
+-\mathbb E\left[
+\frac{1}{\sum_i|y_i|}
+\sum_i\sum_t
+\operatorname{sg}\!\left[\min(r_{i,t}(\theta),c)\right]
+A_{i,t}^{(d)}
+\log\pi_\theta(y_{i,t}\mid x,y_{i,<t})
+\right],
+\quad
+r_{i,t}(\theta)=
+\frac{\pi_\theta(y_{i,t}\mid x,y_{i,<t})}
+{\pi_{\mathrm{roll}}(y_{i,t}\mid x,y_{i,<t})}.
+$$
+
+<p>其中重要性比率限制采样策略与当前策略不一致时的更新权重；基础配方不要求叠加任务结果奖励。</p>
+<p>长轨迹后段可能偏离专家熟悉的状态，评分也更昂贵。因此蒸馏先训练轨迹前缀，待学生学会早期行为后，再按领域需要延长轨迹，以学习最终检查等尾部行为。训练过程中还要观察各领域实际保留的 token 占比：采样次数相同，不代表长短不同的领域对更新的贡献相同。</p>
+<p>支撑这一过程的 <strong>Forge</strong> 将轨迹生成和参数训练放在共享算力池中动态切换；MOPD 的专家节点可按需切换权重，对已完成的学生轨迹并行评分。外部 Agent 框架通过网关接入，保留原有工具和交互流程，同时将生成 token、轨迹和奖励交给训练系统。</p>
+<p><img alt="图20：Forge 协调轨迹生成、学生训练和专家评分" src="https://arxiv.org/html/2612.11484v1/rl_architecture.svg" /></p>
+<h2>三、实验</h2>
+<p>在轨迹效率消融中，从同一检查点出发，相比只惩罚长度，同时惩罚长度和轮次减少了交互次数，并让每轮使用更多 token。在 DeepSWE v1.1 的 mini-SWE-agent 和 OpenCode 两种框架下，联合惩罚在各推理档位均取得更高通过率，输出 token 约为对照的 80%。</p>
+<p><img alt="图16：联合长度与轮次惩罚改变交互方式及性能—成本曲线" src="https://arxiv.org/html/2612.11484v1/reasoning_effort_control_v2.svg" /></p>
+<p>在 DeepSWE v1.1、ProgramBench 和 AutomationBench 上，分阶段扩展蒸馏轨迹的前缀阶段已缩小约 80% 或以上的学生—专家差距，使用的 GPU 小时约为从头训练完整轨迹的 10%—15%；继续扩展后，在完整轨迹方案 40% 以内的预算达到接近或略超过专家的表现。这个结果针对所测任务，并不意味着统一模型在所有领域都超过专家。</p>
+<p><img alt="图19：分阶段扩展轨迹与完整轨迹蒸馏的 GPU 小时和性能对比" src="https://arxiv.org/html/2612.11484v1/mopd_horizon_expansion.svg" /></p>
+<p>综合评测中，M4 使用最高推理档位，在 30 项评测中的 27 项取得所列开放权重模型最高分；但领先并非覆盖所有任务。例如 Terminal Bench 4.1 上，M4 为 56.6，所列 Kimi K3.1 Pro 为 68.2。与闭源模型相比也仍有差距：ProgramBench 上 M4 为 40.0，表中最高结果为 65.0。不同结果包含内部评测、第三方评测和公开分数，具体框架与协议存在差异。</p>
+<p><img alt="图1：M4 的 Agent 评测与不同硬件配置下的推理效率" src="https://arxiv.org/html/2612.11484v1/overview_v13.svg" /></p>
+<p>推理效率方面，在每用户 100 token/秒的配置下，M4 在昇腾 950DT 上达到每芯片 1,589 token/秒；图中与部分较小模型在 GB300 上的结果相当。该比较跨模型和硬件，GB300 数据来自 SemiAnalysis InferenceX，不能视为相同模型在两种平台上的直接对照。</p>
+<p><strong>论文标题</strong>：MiniMax-M4: Scaling Model Intelligence Under Compute Constraints</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.11484.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-08_MiniMax-M4-Scaling-Model-Intelligence-Under-Compute-Constraints.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-08_MiniMax-M4-Scaling-Model-Intelligence-Under-Compute-Constraints.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
