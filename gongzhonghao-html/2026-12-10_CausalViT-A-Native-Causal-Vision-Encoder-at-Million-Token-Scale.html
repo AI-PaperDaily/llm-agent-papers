@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CausalViT: A Native Causal Vision Encoder at Million-Token Scale</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">CausalViT: A Native Causal Vision Encoder at Million-Token Scale</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-12</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>KlingAI CausalViT：因果编码结合视觉Token筛选，256K上下文预填加速2.23倍</h1>
+<h2>一、引言</h2>
+<p>长视频理解和实时视频流处理，都要求多模态模型持续接收视觉信息。常见视觉编码器通常逐帧处理图像：每帧内部可以充分交互，但帧与帧之间的变化，需要后面的语言模型自行还原。另一种做法是在视觉编码器中对所有帧做全局注意力，却会让计算和注意力内存随视频长度快速增长，也无法直接适配只看得到过去的实时流。</p>
+<p>KlingAI 提出的 <strong>CausalViT</strong> 试图在视觉编码阶段处理时间关系：同一帧内保留双向交互，跨帧则只使用历史信息。它用固定大小的状态传递长期上下文，并直接访问最近帧的局部细节。针对编码后视觉Token仍然过多的问题，配套的 <strong>PatchSelector</strong> 再筛选送入语言模型的特征，降低预填开销。</p>
+<p><img alt="图1：逐帧编码、全局时空注意力与CausalViT的对比" src="https://arxiv.org/html/2612.11463v2/fig_causalvit_paradigm_v3.svg" /></p>
+<h2>二、核心方法</h2>
+<p>实际处理视频时，CausalViT先把每帧切成视觉patch，结合历史状态生成带时间上下文的特征；可选的PatchSelector从中选出一部分，再经投影器交给语言模型生成回答。编码器先经过图像和视频两阶段预训练；选择器与下游语言模型则分别适配，不能把这几步视为一次统一训练。</p>
+<h3>让视觉编码器同时记住长期信息和近期细节</h3>
+<p>CausalViT共有24个块，每组三个线性注意力块和一个帧注意力块。静态图像作为单帧输入，视频则让历史信息跨帧传递。</p>
+<p><img alt="图3：CausalViT的混合视觉编码架构" src="https://arxiv.org/html/2612.11463v2/fig6_video_backbone.svg" /></p>
+<p>线性注意力部分采用 <strong>Kimi Delta Attention（KDA）</strong>，通过固定大小的递归状态压缩历史。视频里的场景可能持续很久，局部动作却变化很快，因此KDA允许不同通道学习不同的遗忘速度，而不是让同一注意力头的所有通道共用一个衰减系数。</p>
+<p>它从图像预训练使用的Gated DeltaNet转换而来。对第$i$个token、注意力头$h$和通道$j$，衰减系数为：</p>
+$$
+\alpha_{i,h,j}=
+\exp\!\left[-\exp(A_h)\operatorname{softplus}
+(a_{i,h}+\delta_{i,h,j}+b_{h,j})\right].
+$$
+
+<p>这里$\delta$是新增的通道残差；将其初始化为零并复制原偏置后，各通道初始衰减相同，转换起点与原模型等价，之后才在视频训练中学习不同保留时长。</p>
+<p>固定状态会压缩过去的信息。为保留近期细节，<strong>Mixture-of-Time Attention（MoTA）</strong>让当前位置直接查看当前帧的全部patch，以及最近$W$帧对应位置附近的$k\times k$邻域。历史候选的注意力分数由门控调整，再与当前帧候选共同归一化：</p>
+$$
+\mathcal C_{t,p}=\{(t,u):u\in\mathcal P_t\}
+\cup\bigcup_{\ell=1}^{\min(W,t)}
+\{(t-\ell,u):u\in\mathcal N_k(p)\},
+\qquad
+\pi_{i,j}=\frac{\exp(g_{i,j}q_i^\top k_j/\sqrt{d_h})}
+{\sum_{r\in\mathcal C_i}\exp(g_{i,r}q_i^\top k_r/\sqrt{d_h})}.
+$$
+
+<p>其中$\mathcal C_{t,p}$是可访问的位置集合，当前帧的门控$g$为1，历史位置的门控由当前查询、时间间隔和空间偏移决定；一次联合softmax让两类信息竞争同一注意力预算。</p>
+<p>实际设置为最近8帧、每帧$3\times3$邻域，即每个查询最多直接访问72个历史候选。没有历史时，MoTA退化为普通帧内注意力。帧序号、经过时间和相邻帧采样间隔还会被编码进视觉输入，以区分快速动作和长时间停顿。</p>
+<p>这里的<strong>恒定历史内存</strong>指KDA状态与MoTA历史缓存不随视频长度增长，并不意味着保存全部输出或训练激活也不占内存；固定分辨率下，帧内注意力仍有每帧内部的计算成本。</p>
+<h3>两阶段训练：先学图像，再接入时间</h3>
+<p><img alt="图2：CausalViT的两阶段预训练与下游适配" src="https://arxiv.org/html/2612.11463v2/fig1_overview.png" /></p>
+<p>第一阶段使用200亿图文对训练图像语义。编码器从Qwen3.5-0.8B语言模型的混合骨干初始化；图文匹配目标负责对齐图像与描述，词汇预测目标则帮助学习有辨识度的概念和图中文字。此时递归状态和注意力都限制在单张图像内部。</p>
+<p>第二阶段加入50亿图文数据和100万小时视频文本数据，文本包括描述与问答。视觉特征经过投影器送入大语言模型，训练目标是提高目标描述或答案的条件生成概率。训练先冻结原视觉骨干和语言模型，只学习新增时间模块；随后解冻视觉编码器、投影器和语言模型联合训练。完成后移除训练用语言模型，导出可供下游使用的视觉编码器。</p>
+<h3>筛选视觉特征，并让语言模型适应稀疏输入</h3>
+<p>即使编码器的历史缓存有界，完整视频输出仍可能包含大量视觉Token。PatchSelector在编码完成后工作：它读取每个特征、与前一帧同位置的差异，以及与空间邻居的差异，预测重要性。它不读取用户问题，因此筛选结果可以跨问题缓存，也可供共享该视觉编码器的不同语言模型复用。</p>
+<p>推理时，视频按时间切块，每块按长度分配配额，再在块内选取得分最高的Token。这样可以避免某一片段占用全部预算；但选择器<strong>不减少CausalViT自身的完整编码计算</strong>。</p>
+<p><img alt="图4：PatchSelector训练、筛选与稠密到稀疏蒸馏" src="https://arxiv.org/html/2612.11463v2/patchselector_pipeline.png" /></p>
+<p>选择器训练时，冻结视觉编码器、投影器和用于评分的语言模型。对每个视频和保留比例，选择器按概率采样多组Token集合；冻结语言模型分别用稀疏、完整和空视觉输入评估描述文本。保留集合的质量与完整输入相比下降越少，奖励通常越高；奖励还检查整体描述质量和实际保留比例。</p>
+<p>同组候选按奖励做相对归一化，再更新选择器。设$A_{\rho,g}$是预算$\rho$下第$g$个集合的相对优势，$\bar\ell$是该集合的平均对数采样概率，实际目标为：</p>
+$$
+\mathcal L_{\mathrm{sel}}
+=-\frac{1}{|\mathcal B|}
+\sum_{\rho\in\mathcal B}\frac{1}{|\mathcal G_\rho|}
+\sum_{g\in\mathcal G_\rho}
+\operatorname{stopgrad}(A_{\rho,g})
+\,\bar\ell_{\theta_{\mathrm{sel}}}(M_{\rho,g}).
+$$
+
+<p>这使同组中奖励较高的选择更可能再次出现；梯度只更新选择器，训练完成后则使用确定性的分块Top-$K$筛选。</p>
+<p>下游语言模型可能习惯完整视觉输入，直接换成稀疏特征会产生落差。<strong>稠密到稀疏在策略蒸馏（D2S-OPD）</strong>让学生用筛选特征生成回答，再让冻结教师在完整特征下评估学生生成的相同前缀。两者在每个回答位置的词表分布分别为$p_{\mathrm S,j}$和$p_{\mathrm T,j}$：</p>
+$$
+\mathcal L_{\mathrm{D2S\text{-}OPD}}
+=\mathbb E_{\hat y\sim P_{\phi_{\mathrm{old}}}(\cdot\mid x,Z_M)}
+\left[\frac1L\sum_{j=1}^{L}
+D_{\mathrm{KL}}(p_{\mathrm S,j}\|p_{\mathrm T,j})\right].
+$$
+
+<p>该目标让学生在自己的生成轨迹上靠近看过完整视觉输入的教师；训练只更新学生语言模型的可训练骨干，编码器、投影器和选择器保持冻结。</p>
+<h2>三、实验</h2>
+<p><strong>视觉编码是否带来收益？</strong> 图像理解实验冻结各视觉编码器，并使用相同数据适配Qwen3-0.6B。六项基准的平均分中，CausalViT为43.55，最强对照MoonViT-V2为40.15，相差3.40个百分点；但CausalViT并非六项全部领先。</p>
+<p>视频迁移实验冻结视觉编码器，并用相同数据训练投影器和Qwen3.5-0.8B语言模型。在Video-MME、MMVU和LVBench的非思考模式评测中，第二阶段因果编码器平均为43.50，第一阶段逐帧编码器为42.37。另一组受控消融让逐帧与因果编码器从相同检查点出发、接受相同视频训练，因果编码的视频三项平均分提高1.11个百分点，但Video-MME单项下降0.50个百分点。</p>
+<p><strong>压缩是否保住效果？</strong> 在Qwen3.5-0.8B上，保留25%视觉Token时，三项视频基准平均为43.13，完整输入为43.50；保留40%时平均为42.50。不同预算头独立排序，保留更多Token并未在该实验中带来单调提升。</p>
+<p>同一选择器直接迁移到Qwen3.5-4B后，40%保留率下的平均分为55.34，低于原完整输入的57.36。经过D2S-OPD，40%保留率达到57.63，与<strong>适配后模型自身</strong>的完整输入57.85相差0.22个百分点。</p>
+<p><strong>计算收益来自哪里？</strong> 在单层、BF16、批大小为1的测试中，400万Token时KDA前向耗时1.67秒，对照的DSA实现为94.6秒；该结果只比较所测层和实现，不等同于整个系统的加速。</p>
+<p><img alt="图5：单层KDA与DSA在长序列上的耗时和内存对比" src="https://arxiv.org/html/2612.11463v2/long_video_efficiency.svg" /></p>
+<p>在另一组大规模语言模型实验中，同一选择器无需重新训练，保留40%视觉Token时，五项视频基准平均分为77.92，完整输入为77.53；256K上下文设置下，语言模型<strong>预填阶段</strong>加速2.23倍。该数字不代表包含完整视觉编码和筛选过程的端到端加速。</p>
+<p><strong>论文标题</strong>：CausalViT: A Native Causal Vision Encoder at Million-Token Scale</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.11463.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-10_CausalViT-A-Native-Causal-Vision-Encoder-at-Million-Token-Scale.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-10_CausalViT-A-Native-Causal-Vision-Encoder-at-Million-Token-Scale.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
