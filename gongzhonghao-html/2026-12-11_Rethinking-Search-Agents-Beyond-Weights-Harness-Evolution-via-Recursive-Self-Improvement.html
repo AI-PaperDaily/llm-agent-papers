@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rethinking Search Agents Beyond Weights: Harness Evolution via Recursive Self-Improvement</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">Rethinking Search Agents Beyond Weights: Harness Evolution via Recursive Self-Improvement</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-13</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>可灵 SearchEvo：冻结权重进化搜索框架，BrowseComp100 准确率最高提升17pp</h1>
+<h2>一、引言</h2>
+<p>开放网络搜索任务往往需要 Agent 多次搜索、阅读网页、核对证据，最后生成带引用的报告或可验证的答案。除了模型本身，工具接口、上下文管理和终止规则等运行框架，也会改变 Agent 能看到什么、如何继续搜索。</p>
+<p>一种改进思路是固定模型权重，让另一个语言模型根据执行轨迹反复修改运行框架。但开放网络搜索缺少稳定、确定的反馈：检索失败可能不报错，模型仍凭已有知识作答；报告评分也会受到评审模型波动的影响。即使发现答案质量下降，问题也可能来自网页截断、证据丢失或循环控制，难以直接定位。</p>
+<p>SearchEvo 将搜索框架拆成可进化的执行部分和固定的评估部分，再用自底向上的诊断与候选验证，决定哪些修改值得保留。整个过程中，搜索模型的权重保持冻结。</p>
+<h2>二、核心方法</h2>
+<p>面对一个研究问题，搜索 Agent 先按运行框架提供的指令调用搜索和网页工具，将获取的内容保存在上下文或外部笔记中，再决定继续检索还是生成答案。框架因此不仅决定工具能否使用，还决定证据能否留到写作阶段。</p>
+<p>SearchEvo 在这个任务执行过程之外，增加一个独立的语言模型优化器 <strong>Evolver</strong>。它只在练习任务上查看轨迹和评分，修改搜索框架、运行候选版本，再根据结果决定接受还是回退；最终选出的框架才用于留出任务。</p>
+<h3>先分清执行故障与评估故障</h3>
+<p>现有框架自我改进方法在搜索任务中主要遇到三类问题：检索静默失败或评审波动会干扰<strong>验证</strong>；同样的低质量答案可能由多个环节造成，妨碍<strong>归因</strong>；看似合理的修改也可能产生反效果，使<strong>编辑</strong>难以预判。</p>
+<p><img alt="图2：开放网络搜索中验证、归因和编辑的三类困难" src="https://arxiv.org/html/2612.15230v1/intro_phe.svg" /></p>
+<p>例如，扩大上下文窗口不一定能保留更多关键证据，也可能只是容纳了更多无关网页文本。批量检索可能提高覆盖面，却也让模型花更多资源筛选结果。因此，修改不能只凭直觉接受，需要实际运行验证。</p>
+<p>SearchEvo 按证据向上流动的顺序，将可修改的执行框架分成四层：</p>
+<ul>
+<li><strong>检索工具层</strong>：管理搜索、网页抓取、去重、内容提取及工具接口。</li>
+<li><strong>证据记忆层</strong>：管理外部笔记、来源链接和上下文压缩，让事实能留到后续写作。</li>
+<li><strong>循环控制层</strong>：管理工具调用与时间预算、输出恢复，以及是否执行多轮检查。</li>
+<li><strong>研究规划层</strong>：通过系统指令组织任务拆解、搜索节奏、引用和写作要求。</li>
+</ul>
+<p>检索到的内容依次影响记忆、执行控制和最终规划，因此诊断从较底层开始：先排查网页是否成功获取，再检查证据是否丢失，最后才考虑重写高层指令。这是一种定位顺序，并不意味着单凭层次就能自动证明故障原因。</p>
+<p><img alt="图3：SearchEvo 的分层框架与练习集进化流程" src="https://arxiv.org/html/2612.15230v1/method_framework.svg" /></p>
+<p>四层之外，评估环境对优化器锁定：沙箱禁止直接访问公共互联网；网关代理搜索与抓取流量，实施反泄漏拦截、关闭跨运行缓存并记录错误；固定版本的评审器对缺失、空白或超时输出计零分。这样，优化器不能通过修改评估规则制造收益，单个失败任务也不会被悄悄排除。</p>
+<h3>用可回退的候选修改推动进化</h3>
+<p>每轮开始时，Evolver 查看当前框架的任务评分、失败轨迹摘要，以及不依赖评审打分的行为信号，再从检索工具层向上寻找有明确迹象的最低故障层。</p>
+<p>候选修改以一个主层为目标，仅在必要时允许相邻层做少量接口调整。Evolver 还要在运行前写明预期改善的行为和评分指标，并避免针对基准名称或练习题主题编写规则。所有尝试及其结果都会记入<strong>进化账本</strong>，供后续修改参考。</p>
+<p>候选框架运行后，验证门比较它与当前版本。设 $H'$ 为候选框架，$H^*$ 为当前保留版本，门控结果为：</p>
+$$
+G(H',H^*)=
+\begin{cases}
+\texttt{Invalidate}, & \text{基础设施故障或大范围输出缺失},\\
+\texttt{Accept}, & \text{安全检查通过，且评分明显提升，}\\
+& \text{或评分持平但预期行为得到改善},\\
+\texttt{Reject}, & \text{其他情况}.
+\end{cases}
+$$
+
+<p>这个门控将环境故障导致的无效运行，与正常运行后的接受或回退区分开：无效运行修复后重测；接受则替换当前框架；拒绝则恢复原版本。</p>
+<p>当高层提示词相关修改连续受挫时，SearchEvo 还会转向循环控制代码，例如加入有边界的多轮核查，而不是继续堆叠指令。候选筛选始终只使用练习集；留出任务的反馈不用于选择修改。</p>
+<h2>三、实验</h2>
+<p>实验使用冻结的 DeepSeek-V4.1-Flash-1017、Qwen3.8-27B 和 Qwen3.5-9B，对比六种外部运行框架。DRACO 和 ResearchRubrics 衡量开放式研究报告的事实、分析和引用质量；BrowseComp100 衡量简答准确率；WideSearch 用 Item F1 衡量结构化答案中的条目匹配质量。</p>
+<p>为检验框架进化能否迁移，研究者仅使用 DRACO 的 25 道练习题选择修改，再观察留出的 75 道题及未参与进化的 ResearchRubrics。下图事后比较各阶段框架：三个模型在两个测试集上均逐步提高。Qwen3.5-9B 在 DRACO 留出集上从 37.2 升至 53.1；未经修改地迁移到 ResearchRubrics 的 76 题留出集后，从 39.0 升至 54.9，均提高 15.9 分。</p>
+<p><img alt="图4：不同模型规模下的框架进化与跨基准迁移" src="https://arxiv.org/html/2612.15230v1/fig_evolution_4bench_3scale.svg" /></p>
+<p>一个从极简框架开始的独立 9B 案例展示了修改如何被筛选。网页截断被定位后，目标引导的提取改善了引用；随后，记录事实及来源链接的账本减少了写作前的证据丢失。强制报告达到较高篇幅虽然提高分析深度，却降低事实准确性，因此被回退。最后，双轮控制器先生成草稿，再执行针对性核查，并在修订无效时保留原稿。八次候选中有四次被接受，最终版本在 DRACO 留出集上提高 8.73 分。</p>
+<p><img alt="图5：9B 模型的分层诊断、候选修改与回退" src="https://arxiv.org/html/2612.15230v1/fig_case_study_9b.png" /></p>
+<p>在统一评估设置下，SearchEvo 在三个模型规模和四个基准上均优于六种外部框架。例如，Qwen3.8-27B 在 BrowseComp100 全集的准确率为 <strong>73%</strong>，同模型最强外部框架为 56%，相差 <strong>17pp</strong>，即 17 个百分点。该 27B 系统在 DRACO 和 ResearchRubrics 上也超过了六种外部框架搭配 552B 基座时的报告分数。报告实验统一使用 DeepSeek 评审，缺失输出计零。</p>
+<p>在不预设进化步数上限的另一组比较中，DeepSeek 搭配 SearchEvo 在完整 BrowseComp 上达到 88.3% 准确率，在 ResearchRubrics 上获得 82.4 分；后者使用 Opus 5 评审，不能直接与前述统一评审分数混同。</p>
+<p><img alt="图6：不同模型和框架的质量与工具调用次数比较" src="https://arxiv.org/html/2612.15230v1/fig_efficiency_rr_bc100.svg" /></p>
+<p>效率分析显示，收益并非只来自增加探索。批量接口使一次工具调用可执行多项网页操作，而去重和证据管理减少了重复工作：DeepSeek 在 DRACO、ResearchRubrics 和 WideSearch 上的重复 URL 抓取减少 84%—88%。按实测 Token 用量和公开 API 价格估算，WideSearch 的端到端成本降低 57%，同时 Item F1 提高 7.7 个百分点；这一成本结果针对任务执行，不能据此推断框架进化本身无需额外开销。</p>
+<p><img alt="图7：重复抓取、证据利用率与执行成本分析" src="https://arxiv.org/html/2612.15230v1/fig_efficiency_mechanics.png" /></p>
+<p><strong>论文标题</strong>：Rethinking Search Agents Beyond Weights: Harness Evolution via Recursive Self-Improvement</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.15230.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-11_Rethinking-Search-Agents-Beyond-Weights-Harness-Evolution-via-Recursive-Self-Improvement.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-11_Rethinking-Search-Agents-Beyond-Weights-Harness-Evolution-via-Recursive-Self-Improvement.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
