@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>From My Robot to Yours: Turning Local Experience into Transferable Robot Skills</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">From My Robot to Yours: Turning Local Experience into Transferable Robot Skills</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-16</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>OpenSauce：让编程Agent迁移机器人技能，仿真到真机平均成功率达89.4%</h1>
+<h2>一、引言</h2>
+<p>一个机器人操作任务即使已经在某个实验室跑通，换一台机械臂、摄像头或场景后，开发者仍可能需要重新编写代码、调整动作并排查故障。已有的视觉语言动作模型等方法可以通过示范数据学习任务，但面对新平台时，通常仍需收集目标环境示范并微调模型。更重要的是，开发过程中发现的失败原因和修复经验，未必会保留在示范轨迹或最终程序里。</p>
+<p>OpenSauce 探索另一种迁移方式：让编程 Agent 把开发记录整理为可读的<strong>任务技能</strong>，再由目标环境中的 Agent 根据本地机器人接口改写成可执行程序。整个适配过程依靠代码执行反馈，不需要采集目标示范或更新模型参数。它要验证的不是技能能否取代模型权重，而是开发经验能否作为一种独立资源，在机器人平台之间共享。</p>
+<h2>二、核心方法</h2>
+<p>OpenSauce 把迁移分成两个阶段：源平台上的 Agent 先开发任务、记录成败并整理技能；目标平台上的 Agent 再读取技能和本地接口，编写、测试并修正程序。最终运行的通常是直接调用机器人接口的程序，而不是每一步都询问大模型。</p>
+<h3>把任务经验和平台接口分开</h3>
+<p>直接分享完整程序的问题在于，任务逻辑往往与原机器人的坐标系、相机和控制接口写在一起。OpenSauce 因此把信息拆成两类：</p>
+<ul>
+<li><strong>任务技能</strong>描述如何完成任务，包括操作步骤、适用条件、已观察到的失败及修复办法，并提供参考代码。例如，抓取技能可以说明长物体应在主体中部附近横向抓取，也可以记录如何通过夹爪开度判断空抓。</li>
+<li><strong>环境 MCP</strong>描述特定机器人或仿真平台能做什么，例如获取图像和关节状态、移动末端执行器，以及坐标系、工作空间和速度限制。</li>
+</ul>
+<p>这里的“环境 MCP”是广义接口：它不一定实现标准 Model Context Protocol，Python 模块也可以承担这一角色。它既供 Agent 在适配时使用，也供最终程序在执行时直接调用。</p>
+<p>这种拆分并不意味着一份技能可以不经修改地运行在所有机器人上。技能只说明哪些任务规则值得保留；目标 Agent 仍需检查当地平台是否满足条件，并把参考代码绑定到实际接口。</p>
+<h3>从开发过程整理技能</h3>
+<p>源平台上的 Agent 先围绕一个具体任务反复开发：调用环境接口编写程序，运行后查看日志、图像和成功信号，再据此修改代码。成功尝试提供可行策略，失败尝试及后续修改则可能揭示隐藏条件和修复方法。</p>
+<p>默认情况下，源任务首次成功后，Agent 从会话记录中提取操作阶段、关键决策、失败原因和适用条件，再将参考代码中的平台专属常量和调用改写为较抽象的能力描述。开发者可以复核这些总结，但技能格式和整理流程并未被声称是最优方案。</p>
+<p>例如，“在图像某个像素位置闭合夹爪”依赖源相机；“在物体实体表面选择接触点”则更有机会迁移。后者仍需目标平台提供定位物体和控制夹爪的能力，但不再固定具体像素或关节角度。</p>
+<h3>在目标平台编译成任务程序</h3>
+<p>目标 Agent 接收三个输入：下载的任务技能、目标环境 MCP 和任务描述。它先检查技能条件哪些满足、哪些缺失或不确定；然后决定哪些步骤直接复用、哪些需要改写，并将参考代码接到目标接口。运行失败时，Agent 可以先查找技能记录中的对应故障和修复方法，再处理未见过的问题。</p>
+<p>这个过程可表示为：</p>
+$$
+\pi_t=\mathcal{A}(\mathcal{S}^{\text{task}},\mathcal{E}_t,d)
+$$
+
+<p>其中，$\mathcal{A}$ 是根据执行反馈迭代的编程 Agent，$\mathcal{S}^{\text{task}}$ 是任务技能，$\mathcal{E}_t$ 是目标环境接口，$d$ 是任务描述，输出 $\pi_t$ 是目标程序。也就是说，迁移的产物不是新的模型权重，而是结合共享任务知识与本地能力写出的代码。</p>
+<p>如果技能依赖腕部相机，而目标只有固定俯视相机，Agent 可以保留“获取合适视角”的任务目的，重新实现相应步骤。真机尝试由开发者监督；多数任务的最终程序无需在执行过程中调用 Agent。OpenSauce 平台还保存技能版本、环境接口和复现记录，供后续开发者判断哪些平台和条件已有部署证据。</p>
+<h2>三、实验</h2>
+<p>实验首先检验技能是否真的改善跨平台适配。每次目标适配都从新的 Agent 上下文开始：使用技能的条件获得冻结技能、环境接口和任务描述；对照条件使用同一个 Agent、相同接口与预算，但从零开发。默认 Agent 是高推理强度的 <strong>Codex / gpt-6.1-sol</strong>。目标程序首次完成任务时即被冻结，成功率只在随后的独立测试中计算。</p>
+<p><img alt="图2：实验中的跨仿真器、仿真到真机和真机到真机技能迁移路线" src="https://arxiv.org/html/2612.17072v2/skill_transfer.png" /></p>
+<p>图中的路线覆盖不同仿真平台和两种真实机器人；两类真机迁移都以 NERO 为目标。按任务组等权平均，结果如下：</p>
+<div class="table-wrapper"><table>
+<thead>
+<tr>
+<th>迁移场景</th>
+<th style="text-align: right;">从零开发成功率</th>
+<th style="text-align: right;">使用技能成功率</th>
+<th style="text-align: right;">平均适配时间变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>仿真到仿真，9组</td>
+<td style="text-align: right;">41.1%</td>
+<td style="text-align: right;">93.3%</td>
+<td style="text-align: right;">减少33.5%</td>
+</tr>
+<tr>
+<td>仿真到真机，4组</td>
+<td style="text-align: right;">30.0%</td>
+<td style="text-align: right;">89.4%</td>
+<td style="text-align: right;">减少46.5%</td>
+</tr>
+<tr>
+<td>真机到真机，4组</td>
+<td style="text-align: right;">30.0%</td>
+<td style="text-align: right;">94.4%</td>
+<td style="text-align: right;">减少45%</td>
+</tr>
+</tbody>
+</table></div>
+<p>两组真机实验使用同一批从零开发结果作为对照。大多数任务组只有5次独立测试，因此这些均值应结合有限试验规模理解。</p>
+<p>技能的价值不仅是更快达到首次成功，也体现在之后的可靠性。例如，仿真到真机的通用抓取放置任务使用了8个源仿真中未出现的物体：从零开发的程序成功24/40次，使用技能的程序成功39/40次。迁移的不是固定轨迹，而是定位、接近、确认抓取和放置的操作顺序；目标程序仍根据本地观测选择抓取点和方向。</p>
+<p>为了比较技能与学习式适配，研究者在三个 RoboDojo 到 RoboSuite 任务上测试了视觉语言动作模型 <strong>π₀.₅</strong> 和世界动作模型 <strong>FastWAM</strong>。学习式方法每个目标任务使用1000条示范并训练至收敛，最强对照的平均成功率为61.3%；OpenSauce 在三项任务的测试中均成功，总目标适配 API 费用为0.88美元，对照模型目标训练算力约192美元。这个费用比较分别统计 API 和 GPU 成本，<strong>不包含技能源端开发或示范采集成本</strong>，不代表完整端到端成本比较。</p>
+<p>技能也并非只能由高价模型适配。在11项任务上，开源权重模型 DeepSeek V4.1 Flash 适配同一批冻结技能，平均估算费用为每任务0.099美元，相比 GPT-6.1-sol 的0.377美元低73.9%；其测试成功率为83.6%，后者为90.9%，但前者耗时和 Token 更多。</p>
+<p>技能何时冻结、与目标任务是否匹配，同样会影响结果。一组 RoboCasa 到 LIBERO 实验中，源端首次成功后冻结的技能，目标平均成功率为80.0%；等到源端达到5/5后冻结则为43.3%。另一组 RoboLab 到 RoboTwin 实验却从26.7%升至73.3%，说明源端继续打磨可能提升稳健性，也可能更贴合源环境。</p>
+<p>在23项 RLBench 任务的另一组实验中，使用通用抓取放置技能作为参考，对高度相关任务的平均成功率从78.4%提高到85.6%；对不相关任务却从88.5%降到74.6%。技能能否覆盖目标任务的关键操作和步骤衔接，因而是复用前需要判断的条件。</p>
+<p><strong>论文标题</strong>：From My Robot to Yours: Turning Local Experience into Transferable Robot Skills</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.17072.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-14_From-My-Robot-to-Yours-Turning-Local-Experience-into-Transferable-Robot-Skills.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-14_From-My-Robot-to-Yours-Turning-Local-Experience-into-Transferable-Robot-Skills.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
