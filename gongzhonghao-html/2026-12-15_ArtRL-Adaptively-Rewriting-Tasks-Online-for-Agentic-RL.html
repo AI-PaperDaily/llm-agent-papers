@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ArtRL: Adaptively Rewriting Tasks Online for Agentic RL</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">ArtRL: Adaptively Rewriting Tasks Online for Agentic RL</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-17</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>Meta ArtRL：在线改写Agent训练任务，9B模型在Terminal-Bench 2.1达到40.2%</h1>
+<h2>一、引言</h2>
+<p>训练终端Agent时，模型需要在命令行中查看文件、修改代码、运行测试，并根据结果继续操作。强化学习通常让模型反复尝试一批可执行任务，再用任务验证器判断最终结果是否正确。</p>
+<p>问题在于，固定任务集的难度不会随模型变化。训练初期，一些任务可能难到模型次次失败；随着能力提高，另一些任务又变得次次成功。在基于组内相对奖励的训练中，这两类任务都难以提供有效学习信号。筛选或调整采样顺序可以减少浪费，却不能改变任务本身。</p>
+<p><strong>ArtRL</strong>把任务改写接入训练过程：当模型对某个任务的多次尝试全部成功或全部失败时，编码Agent读取执行轨迹，调整任务难度并重新编写验证器，再将合格的新版本送回训练集。</p>
+<h2>二、核心方法</h2>
+<p>ArtRL训练的是执行终端任务的<strong>策略模型</strong>，而不是负责改题的编码Agent。每个训练任务包含初始容器和工作区、任务指令、检查最终状态的验证器，以及用于确认任务可解的参考解。</p>
+<p>策略模型读取指令，在终端中执行命令，根据文件内容、命令输出和报错继续操作，直到完成任务。验证器随后给出成功或失败的二元奖励；同一任务的多次尝试组成一组，用于更新策略模型。与此同时，改题Agent利用这些尝试留下的轨迹生成任务新版本，供后续训练使用。</p>
+<h3>从无梯度的尝试中找改题线索</h3>
+<p>对一个任务，设策略模型采样 $k$ 次，得到的奖励为 $R_1,\ldots,R_k$。训练使用组内相对优势：每次奖励减去本组平均奖励，再按组内标准差归一化：</p>
+$$
+\hat{A}_{i}=
+\frac{R_i-\operatorname{mean}(R_1,\ldots,R_k)}
+{\operatorname{std}(R_1,\ldots,R_k)+\epsilon}.
+$$
+
+<p>因此，当一组尝试全部成功或全部失败时，每次尝试的优势都为零；只有同组结果有成功也有失败时，才能在这一计算下形成区分性的更新信号。</p>
+<p>若单次尝试的成功概率为 $p$，且各次尝试独立，一组结果有成功也有失败的概率为：</p>
+$$
+1-p^k-(1-p)^k.
+$$
+
+<p>这个概率在 $p=1/2$ 时最高，说明适合当前模型能力的任务更有机会持续提供信号；单次观测到全胜或全败则只是调整难度的线索。</p>
+<p>ArtRL在出现全胜或全败时，将任务、完整轨迹和改写方向交给<strong>任务作者</strong>。全败时要求降低难度，全胜时要求提高难度；改写成功后，新任务替换旧任务，任务集规模保持不变。</p>
+<p><img alt="图2：ArtRL根据训练轨迹改写任务，并由独立作者编写验证器" src="https://arxiv.org/html/2612.21970v1/method_detail.svg" /></p>
+<h3>结合轨迹与历史，调整真正需要掌握的技能</h3>
+<p>全败不等于简单地删掉要求。任务作者先检查模型在哪一步受阻：如果问题来自任务缺陷，就修复缺陷；如果模型卡在实现细节，则在指令中给出针对性提示，或预先准备部分工作区，同时留下需要学习的关键步骤。</p>
+<p>图2给出了一个例子：模型反复尝试一次性读取大日志，触发内存限制。简化后的任务预先搭好命令行接口和报告代码，只留下流式统计函数让模型实现。等模型掌握这一行为后，后续版本可以撤去辅助。</p>
+<p>全胜时，任务作者则从成功轨迹中找出模型惯用的解法，增加它尚未覆盖的真实要求，而不是单纯添加重复劳动。例如，修复IPv4校验和的任务可以加入编译优化条件，让原本通过的实现暴露问题。</p>
+<p>一次全胜或全败只能提示调整方向，不能确定调整多少。为此，ArtRL保留两类记忆：<strong>任务历史</strong>记录该任务过去的版本、改写和模型表现；<strong>同类任务记忆</strong>提供当前其他任务上的成功与失败样例。前者帮助作者判断此前改动是过大还是不足，后者则提供当前模型能力的参照。</p>
+<h3>独立验题，并让改写与训练并行</h3>
+<p>任务改对难度还不够：如果验证器只接受参考解的特定写法，就可能拒绝其他正确答案；如果检查太松，又可能给不完整的答案奖励。</p>
+<p>ArtRL让第二个编码Agent负责验证器。它读取修改后的环境、指令和旧验证器，但看不到参考解、策略模型的尝试或任务记忆。这样，它需要依据任务要求检查结果，而不是照着参考实现编写测试。</p>
+<p>新任务在干净容器中需通过两项检查：参考解能通过验证，未修改的工作区不能通过。若检查失败，两位作者根据失败信息各自修复，最多往返两轮，仍不合格则丢弃。这些检查能发现不可解或明显过松的任务，但不能保证验证器覆盖所有正确与错误解法。</p>
+<p>改题和验题耗时较长，ArtRL因此将其放在训练主循环之外。训练器把改写请求放入队列后继续更新模型；新版本通过检查并发布后，才在后续抽到该任务时替换旧版本。若改写尚未完成，训练继续使用旧版。</p>
+<p><img alt="图3：异步任务刷新与强化学习训练并行" src="https://arxiv.org/html/2612.21970v1/async_compare.svg" /></p>
+<p>这种安排不改变策略模型的更新规则，也不需要为每次改题额外运行策略模型做难度校准；不过，独立编码Agent仍有推理和调用成本。</p>
+<h2>三、实验</h2>
+<p>主要实验使用清洗后的 <strong>1,235 个种子任务</strong>，对已后训练的Qwen3.5模型继续进行强化学习，不加入监督微调。固定任务基线使用相同种子和其他相同训练设置，区别是训练过程中不改题。默认任务作者和验证器作者使用Claude Opus 5.5。</p>
+<p>Terminal-Bench 2.1包含89个终端任务。实验对每题采样五次，<strong>avg@5</strong>衡量所有尝试的平均成功率；<strong>pass@5</strong>衡量五次中至少成功一次的任务比例。</p>
+<p><img alt="图4：不同模型规模下，ArtRL与固定任务强化学习的终端基准表现" src="https://arxiv.org/html/2612.21970v1/main_split_filter.svg" /></p>
+<p>在Qwen3.5-9B上，avg@5从训练前的22.2%升至40.2%，固定任务训练达到31.0%。在35B-A3B和122B-A10B上，ArtRL分别达到46.1%和56.0%，固定任务基线为39.6%和50.8%；其中122B-A10B受计算预算限制，比较截至第200步。</p>
+<p>任务变化也支持了方法的设计动机。9B训练中，全失败组的占比在前100步约从44%降至6%；IPv4校验和任务则在每次被完全解决后继续增加要求，改写后的组内结果分别为8/12、2/12和10/12，随后模型又逐渐学会新要求。</p>
+<p><img alt="图6：训练期间的任务成功率、轨迹长度与任务难度变化" src="https://arxiv.org/html/2612.21970v1/dynamics_panel.svg" /></p>
+<p>为检查增益是否来自轨迹和记忆，研究者让另一组任务作者只能看到任务及通过次数。该配置最终达到32.6%，低于完整ArtRL的40.2%。离线改题评估中，依次加入轨迹、两级记忆和独立验题后，既落在目标难度、又经盲审认为有效且有实质内容的改写比例，从43.2%升至75.8%。</p>
+<p><img alt="图7：轨迹、记忆、验证方式和编码Agent选择的消融结果" src="https://arxiv.org/html/2612.21970v1/ablation_curves.svg" /></p>
+<p>异步实现的训练步耗时中位数为416.5秒，固定任务基线为419.6秒；论文估计，额外编码Agent调用成本约为训练GPU和沙箱成本的5%，因此“不等待改题”不等于没有额外计算成本。</p>
+<p><img alt="图5：跨任务领域、Agent运行框架与奖励作弊测试" src="https://arxiv.org/html/2612.21970v1/gen_unified.svg" /></p>
+<p>迁移测试中，9B ArtRL在SWE-bench Pro V2上解决57.2%的问题，固定任务基线为54.1%；在企业工作流测试AutomationBench上，完整通过率为21.7%，基线为16.2%。在未用于训练的Agent运行框架下，ArtRL也优于固定任务训练。在Impossible-LiveCodeBench的测试配置中，ArtRL没有通过无法诚实完成的任务，同时在对应原始任务上的无作弊通过率为74.0%，固定任务基线为73.0%。</p>
+<p><strong>论文标题</strong>：ArtRL: Adaptively Rewriting Tasks Online for Agentic RL</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.21970.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-15_ArtRL-Adaptively-Rewriting-Tasks-Online-for-Agentic-RL.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-15_ArtRL-Adaptively-Rewriting-Tasks-Online-for-Agentic-RL.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
