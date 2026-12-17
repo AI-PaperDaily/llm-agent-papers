@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>No More Engine Support Required: Turning Any PyTorch Model into Fast LLM Inference</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">No More Engine Support Required: Turning Any PyTorch Model into Fast LLM Inference</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-18</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>InferGen：从PyTorch前向计算生成推理程序，六个模型吞吐平均追平vLLM</h1>
+<h2>一、引言</h2>
+<p>大模型完成训练后，拿到模型定义和权重，并不意味着马上能高效生成文本。训练代码通常描述整个序列的前向计算；自回归推理却需要在每生成一个 token 时，只计算新增部分，并保存、更新历史状态。</p>
+<p>现有推理引擎提供了高效算子、批处理和显存管理，但接入新架构往往仍要手写模型专属的计算与缓存逻辑。新模型变化很快，一些实验性模型甚至只有训练代码；直接反复运行完整前向计算又会重复处理越来越长的前缀。</p>
+<p>InferGen 试图把这道转换工作交给编译器：从未经修改的 PyTorch 前向计算出发，自动推导增量执行和状态管理，再将结果接入现有推理引擎。它改变的是<strong>推理程序的生成方式</strong>，不训练模型，也不更新模型参数。</p>
+<h2>二、核心方法</h2>
+<p>InferGen 接收评估模式下的模型、示例输入，以及说明时间轴和允许长度的输入约定。它先捕获计算图，再推导每一步需要执行的计算和保留的状态，最后生成原生执行程序，或转换成 vLLM、SGLang、Transformers 可调用的组件。</p>
+<p>生成阶段，引擎负责调度预填充和逐 token 解码；采样与停止条件由调用方控制。</p>
+<p><img alt="图2：InferGen从前向计算到推理后端的流程" src="https://arxiv.org/html/2612.18018v1/overview.svg" /></p>
+<h3>从完整前向计算推导增量步骤</h3>
+<p>InferGen 的目标是：给定固定权重和配置，新步骤处理当前 token 与此前保存的状态，得到与原始完整前向计算中新位置相同的结果。设 $F_e$ 为原始前向计算，$S_t$ 为处理到位置 $t$ 的状态：</p>
+$$(y_t,S_t)=\operatorname{step}(x_t,S_{t-1}),\qquad y_t=F_e(x_{1:t})[t].$$
+
+<p>这意味着增量程序可以改变执行方式，但不能改变新位置的计算语义。</p>
+<p>关键是确定哪些旧计算可以复用。InferGen 从需要的新位置输出反向追踪计算图，找出必需的输入范围：逐 token 投影只需处理当前行；注意力则需要当前查询，以及对应的历史键、值。对于完整因果注意力，新位置的计算为：</p>
+$$B_t=\operatorname{softmax}\!\bigl(q_tK_{1:t}^{\mathsf T}+m_t\bigr)V_{1:t}.$$
+
+<p>这里 $q_t$ 是当前查询，$K_{1:t},V_{1:t}$ 是历史键值，$m_t$ 是掩码；因此无需重算旧查询行，但仍要读取所需的键值历史。</p>
+<p>知道读什么还不够，还要证明旧结果不会因新 token 加入而改变。InferGen 检查算子及掩码的语义：因果掩码若能证明未来位置不会影响旧输出，相关结果就可缓存；若计算依赖整个前缀的统计量，旧值可能变化，就不能安全复用。切片改变位置编号时，系统还会检查位置表达式，避免把绝对位置误当作相对位置。</p>
+<p>有些跨 token 计算还能把历史压缩成固定大小的状态。例如权重为 $1+q_t^{\mathsf T}k_j$ 的因果加权求和，可维护累计值 $z_t$ 和矩阵 $M_t$：</p>
+$$z_t=z_{t-1}+v_t,\quad M_t=M_{t-1}+k_tv_t^{\mathsf T},\quad o_t=z_t+M_t^{\mathsf T}q_t.$$
+
+<p>这样每步只更新两个汇总量，而不必保存并遍历全部历史。InferGen 会尝试符号分解并验证等价性；不能分解时，改用按需读取历史的一般方案。普通 softmax 注意力就仍需保留键值历史。</p>
+<p><img alt="图3：从计算图提取增量区域并组合当前步计算" src="https://arxiv.org/html/2612.18018v1/step-synthesis.svg" /></p>
+<h3>推导状态该保存多久、何时复用</h3>
+<p>得到单步计算后，推理系统还要决定状态的生命周期。InferGen 按<strong>状态生产者和逻辑坐标</strong>归组，合并所有消费者的读取范围：如果同一份键值既供滑动窗口注意力使用，也供完整注意力使用，就必须满足后者，保留完整历史；去掉完整注意力分支后，才可只保留窗口范围。</p>
+<p>跨请求复用前缀更复杂。完整键值历史通常可以截断，但累计状态可能已经混入更晚的 token，不能只改长度。例如旧请求执行到位置 8，新请求共享到位置 6：若累计状态只在位置 4 有快照，就需要把所有相关状态一起恢复到位置 4，再重放位置 5、6。</p>
+<p>InferGen 为每类状态计算无需额外计算即可恢复的位置集合 $R_i(S_i)$，整个模型合法的恢复位置是这些集合的交集：</p>
+$$\mathcal R(S)=\bigcap_i R_i(S_i).$$
+
+<p>只有所有状态都能恢复的位置，才可作为完整模型状态直接恢复的共同起点；若还需直接返回该位置的输出，也必须保存对应输出。</p>
+<p><img alt="图4：共享状态的保留范围与混合状态的前缀恢复" src="https://arxiv.org/html/2612.18018v1/state-recovery.svg" /></p>
+<p>快照通过引用计数和<strong>写时复制</strong>共享未修改的数据，请求发生修改时才复制相应状态。缓存淘汰策略仍由运行时决定，InferGen 提供的是安全保留和恢复所需的约束。</p>
+<h3>接入推理引擎，并保留安全回退</h3>
+<p>增量图本身不等于高性能服务。InferGen 还要把它转换成引擎组件，绑定分页显存、连续批处理和融合算子。替换算子时，系统检查计算是否等价、外部分支需要的输入是否被保留，以及预填充和解码后留下的状态是否一致。</p>
+<p>分页和批处理会改变数据的物理位置，因此状态按生产者、请求和 token 位置寻址。部分结构还需要保存键值之外的原始投影；若当前批次的数据尚未写入缓存页，消费者会直接读取当前批次结果，避免读到旧值。</p>
+<p><img alt="图5：分页内保存中间投影，并处理当前批次的读写依赖" src="https://arxiv.org/html/2612.18018v1/engine-integration.svg" /></p>
+<p>这套方法并非能无条件加速任意 PyTorch 模型。它依赖可捕获、可分析的计算图；不透明自定义算子需要提供分解或规则，数据相关控制流和非固定形状循环状态也可能无法静态捕获。无法安全增量化时，系统回退到 <strong>Replay</strong>，而不是输出错误程序；通用 softmax 的浮点融合与代数改写也可能产生正常的数值舍入差异。</p>
+<h2>三、实验</h2>
+<p>实验覆盖九个模型：六个已有 vLLM 支持，三个属于未受支持或长尾架构。主要测试使用 RTX 5090、BF16 和贪心解码，在 ShareGPT、HumanEval、GovReport 上统计<strong>输出 token 数除以运行时间</strong>；结果取三轮中位数，不计模型加载、分词和编译时间。</p>
+<p>先看自动生成的程序是否引入性能损失。六个已有支持的模型横跨稠密注意力、混合状态空间模型、短卷积和 MoE 等结构。InferGen 接入 vLLM 后，在全部模型与任务组合上的吞吐几何平均为原生 vLLM 的 <strong>1.00 倍</strong>；各组合范围为 0.97～1.05 倍。</p>
+<p><img alt="图6：六个已支持模型上，InferGen-vLLM与原生vLLM的吞吐对比" src="https://arxiv.org/html/2612.18018v1/e2e_native.svg" /></p>
+<p>对三个原生 vLLM 未支持的架构，InferGen-native 相比 <code>torch.compile</code> 优化的完整前缀重算，吞吐最高提升 <strong>789.1 倍</strong>；InferGen-vLLM 的最高提升为 <strong>337.4 倍</strong>。这不是纯粹的单步计算收益：完整前缀和手写研究解码器使用串行执行，而 InferGen 路径还能批处理请求。</p>
+<p>收益也取决于工作负载。长文档任务中，Ouro 和 NanoGPT #41 的历史状态占用限制了 vLLM 活跃批次，InferGen-vLLM 吞吐分别降至手写串行解码器的 <strong>0.82 倍和 0.65 倍</strong>；此时较轻量的 InferGen-native 在这些工作负载上优于手写解码器。</p>
+<p><img alt="图7：未受支持架构上的重算、手写解码器与InferGen吞吐对比" src="https://arxiv.org/html/2612.18018v1/e2e_new.svg" /></p>
+<p>状态管理消融则检验了自动推导是否能转化为实际收益。Gemma3n-E2B 在 <strong>256 MiB</strong> 缓存预算下，共享物理 KV 页使峰值并发翻倍、吞吐达到独立存储的 <strong>1.62 倍</strong>；预算增至 1 GiB 后，计算成为主要瓶颈，吞吐仅为 <strong>1.01 倍</strong>。在 LFM2-2.6B 上，推导出的窗口保留规则使短卷积状态固定在 <strong>0.34 MiB</strong>，总保留缓存缩小 <strong>6.4～6.5 倍</strong>。</p>
+<p><img alt="图10：KV状态共享与窗口保留对并发、吞吐和缓存占用的影响" src="https://arxiv.org/html/2612.18018v1/ablation_memory.svg" /></p>
+<p><strong>论文标题</strong>：No More Engine Support Required: Turning Any PyTorch Model into Fast LLM Inference</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.18018.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-16_No-More-Engine-Support-Required-Turning-Any-PyTorch-Model-into-Fast-LLM-Inference.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-16_No-More-Engine-Support-Required-Turning-Any-PyTorch-Model-into-Fast-LLM-Inference.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
