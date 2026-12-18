@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Context Distillation: Learning from a Single Forward Pass</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">Online Context Distillation: Learning from a Single Forward Pass</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-19</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>MidBrain AI：Online Context Distillation边推理边蒸馏上下文，Mistral算术请求流GPU时间下降19.2%</h1>
+<h2>一、引言</h2>
+<p>在大模型服务中，一组请求往往共享相同的前缀：例如固定的任务示例、输出规范，或者一篇供连续提问的文档。<strong>前缀缓存</strong>可以避免每次重新计算文档，但查询和生成的每个 token 仍需在各层关注这些缓存；文档越长、并发越高，计算和显存压力就越明显。</p>
+<p>另一条路线是<strong>上下文蒸馏</strong>：训练一个适配器，让模型不再读取文档，也能尽量复现带文档时的行为。常规做法需要收集请求，再用独立训练流程拟合适配器；问题是，服务在回答这些请求时，已经运行过一次带文档的模型。</p>
+<p><strong>Online Context Distillation</strong>尝试利用这次前向计算，在回答请求的同时学习文档适配器。服务初期仍把文档放在上下文中；随着请求到来，方法从注意力计算中提取文档的影响，逐步拟合低秩适配器，达到切换条件后再用适配器替代文档。</p>
+<h2>二、核心方法</h2>
+<p>方法针对的是<strong>多个请求共享同一份文档</strong>的场景。训练期间，用户收到的仍是带文档模型的回答；模型基础权重保持冻结，服务则从每次请求的内部计算中构造样本，学习作用于注意力输出投影的修正。这个过程不需要人工标注答案，也不依赖独立的反向传播训练流水线。</p>
+<p><img alt="图1：在线上下文蒸馏通过屏蔽文档估计修正，再跨请求拟合适配器" src="https://arxiv.org/html/2612.26372v1/online-serving.svg" /></p>
+<h3>从一次前向计算中提取文档影响</h3>
+<p>要让适配器替代文档，首先要估计：<strong>当前请求少了文档后，注意力输出会发生什么变化？</strong></p>
+<p>对于某一层的注意力头，设原始输出为 $z$，文档 token 的注意力权重总和为 $m$。方法从输出中减去文档对应的值向量贡献，再把剩余权重重新归一化：</p>
+$$
+z_{\neg C}=\frac{z-\sum_{j\in C}a_jv_j}{1-m},\qquad m<1
+$$
+
+<p>其中 $C$ 是文档 token 集合，$a_j$ 和 $v_j$ 分别是注意力权重及值向量；所得 $z_{\neg C}$ 表示<strong>在当前层输入不变时</strong>，只关注剩余 token 的注意力输出。</p>
+<p>将各注意力头的屏蔽输出拼成特征 $x$，原始输出拼成 $z$，再用冻结的输出投影矩阵 $W_O$ 构造目标：</p>
+$$
+y=W_O(z-x)
+$$
+
+<p>这个目标表示文档在当前层注意力输出投影处带来的修正；适配器学习从 $x$ 预测 $y$，以便后续请求不带文档时补上这部分影响。</p>
+<p>这里有一个近似：屏蔽只改变当前注意力计算，<strong>并没有消除文档对前面各层表示和 token 位置的影响</strong>。因此，屏蔽得到的 $x$ 不一定等于真正移除文档后适配器接收到的输入。</p>
+<p>为缩小这个差异，方法也可对少量请求额外执行一次无文档前向计算，并让已拟合的前层适配器生效。这样取得的投影输入更接近实际部署状态，并与带文档输出组成额外的训练样本；用户仍收到原来的带文档回答。</p>
+<h3>跨请求拟合，并在检查后切换</h3>
+<p>每个用于拟合的 token 位置都会产生一对特征和目标。<strong>累积岭回归</strong>不保存所有请求，而是在各层分别累加特征与目标的统计量。给特征追加常数得到 $\tilde{x}$，位置权重为 $w_i$ 时：</p>
+$$
+S\leftarrow S+\sum_i w_i\tilde{x}_i\tilde{x}_i^\top,\qquad
+T\leftarrow T+\sum_i w_i\tilde{x}_iy_i^\top
+$$
+
+<p>这两个矩阵汇总了截至当前请求的信息，单次请求的特征和目标更新完成后即可丢弃。</p>
+<p>到检查点时，方法通过带正则项的线性方程求出系数 $\Theta$，令适配器输出为 $\Theta^\top\tilde{x}$：</p>
+$$
+(S+N\gamma D)\Theta=T,\qquad D=\operatorname{diag}(1,\ldots,1,0)
+$$
+
+<p>其中 $N$ 是样本权重之和，$\gamma$ 控制正则化强度；$D$ 的最后一项为零，使截距不受惩罚。</p>
+<p>累积回归的代价是每层都要保存两个近似平方大小的矩阵。另一种<strong>直接适配器更新</strong>先在预热阶段从目标中提取低秩输出方向 $Q$，之后固定 $Q$，只更新输入侧因子 $P$。对一次请求的加权特征矩阵 $X_t$ 和目标矩阵 $Y_t$，更新为：</p>
+$$
+R_t=Y_tQ-X_tP,\qquad
+P^{+}=P+X_t^\top(X_tX_t^\top+\eta_tI)^{-1}R_t
+$$
+
+<p>其中 $R_t$ 是当前请求在低秩输出空间中的预测误差，$\eta_t$ 限制单次更新幅度；这种方式降低了学习状态的存储需求，但不能像累积回归那样用全部历史统计量重新求解。</p>
+<p>何时移除文档也需要检查。在计时请求流中，服务每隔 10 个请求执行一次无文档检查：以前面实际生成的答案为续写，统计适配器在给定前文时预测正确的答案 token 比例。累积回归在最近 5 次检查的平均比例达到 0.9 后切换。这个指标衡量的是与原回答的局部一致性，<strong>不等同于任务答案正确率</strong>。</p>
+<h2>三、实验</h2>
+<p>实验使用 Gemma、Qwen 和 Mistral 指令模型，覆盖分类、算术生成、书面指令和事实问答；比较对象包括同一模型带文档和不带文档的表现。</p>
+<p><img alt="图2：不同请求数下，适配器相对带文档模型的效果差距" src="https://arxiv.org/html/2612.26372v1/fig_learning_curves.svg" /></p>
+<p>在三个 Mistral-7B 分类任务上，秩为 256 的直接更新适配器对约 10% 的请求增加无文档前向计算。每项任务处理 50 个请求后，平均准确率为 80.9%；流末达到 <strong>81.6%</strong>，接近带文档基线的 <strong>81.9%</strong>。在更广的单任务分类比较中，只用屏蔽的累积回归在 Mistral 上达到 77.5%，带文档为 79.0%。</p>
+<p>屏蔽近似对不同模型的适用程度并不相同。GSM8K 算术任务中，Qwen 在请求流末仅用屏蔽达到 59.7% 准确率，加入抽样无文档前向后达到 80.7%，仍低于带文档的 86.3%。生成效果曲线使用了将查询和已生成答案重新送入模型的教师强制前向计算；下述计时实验则在生成过程中收集特征。</p>
+<p>事实文档的结果更弱。在按文章分组的 SQuAD 问答中，Gemma 无文章时 token F1 为 0.220，屏蔽拟合后为 0.252，带文章则为 0.652。这里的 token F1 衡量生成答案与参考答案的词元重合程度。已有请求未必覆盖后续问题需要的事实，因此近期回答一致也不能证明整篇文章已被可靠蒸馏。</p>
+<p><img alt="图4：GSM8K配对请求流中，累积岭回归相对前缀缓存的累计GPU时间节省" src="https://arxiv.org/html/2612.26372v1/fig_timed_stream.svg" /></p>
+<p>端到端成本测试在单张 L40S、批大小为 1 的条件下，对相同的 250 个 GSM8K 请求分别运行前缀缓存和在线蒸馏。累积岭回归在两个模型上均于第 70 个请求后切换；Mistral 再经过 10 个请求收回训练开销，总 GPU 时间比始终缓存文档减少 <strong>19.2%</strong>，切换后的算术准确率从 50.0% 降至 48.6%。Qwen 的 GPU 时间减少 25.3%，但准确率从 95.1% 降至 87.5%。两组生成长度可能不同，因此总时间差也包含生成 token 数变化。</p>
+<p><img alt="图5：并发请求下，文档轮换数量增加对缓存和适配器服务的影响" src="https://arxiv.org/html/2612.26372v1/fig_engine.svg" /></p>
+<p>并发与缓存压力测试在 vLLM、单张 L40S 上使用 Mistral-7B，每个请求生成 128 个 token。64 并发且文档始终命中缓存时，适配器在 4K、8K 文档条件下分别减少每请求 26.6%、46.9% 的 GPU 时间；吞吐测试使用的是与拟合适配器相同秩和层位置的随机权重。8K 文档的 KV 缓存约占 1,019 MiB，而对应适配器约占 80 MiB。</p>
+<p>单文档并发拟合测试中，16 并发、70 个请求的在线学习吞吐为 285.7 token/s，对照组为 296.5 token/s，折合每生成 token 的 GPU 时间增加约 3.8%；另一组 125 请求测试的吞吐差异为 10%。因此，在线拟合的实际开销仍取决于请求规模和服务配置，不能将单组结果直接视为所有负载下的成本。</p>
+<p><strong>论文标题</strong>：Online Context Distillation: Learning from a Single Forward Pass</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.26372.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-17_Online-Context-Distillation-Learning-from-a-Single-Forward-Pass.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-17_Online-Context-Distillation-Learning-from-a-Single-Forward-Pass.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
