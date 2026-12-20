@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Training at the Capability Frontier: Self-Improving Search Agents via Policy-Guided Task Synthesis</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">Training at the Capability Frontier: Self-Improving Search Agents via Policy-Guided Task Synthesis</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-21</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>谷歌 Cirrus-Search-35B：用当前策略引导训练任务合成，实时搜索 BrowseComp 准确率达85.6%</h1>
+<h2>一、引言</h2>
+<p>搜索 Agent 面对复杂问题时，往往不能依靠一次查询直接得到答案，而要在多个页面之间寻找线索、核对约束，并决定何时已有足够证据。训练这种能力，需要让模型反复尝试搜索任务，再根据结果改进后续决策。</p>
+<p>难点在于，实时搜索的费用、延迟和并发限制会拖慢训练；题目本身也需要随模型能力变化：太简单的题可能几次查询就能解决，太难的题则可能是线索错误或答案不唯一。长搜索还会遇到上下文窗口限制，早期找到的证据可能在压缩历史时丢失。</p>
+<p>Cirrus-Search 的做法是，用本地搜索环境支持大规模交互，从网页关系中合成可核验的题目，再让当前 Agent 的搜索尝试帮助筛选和修改下一轮训练题目。训练不仅奖励正确答案，也关注答案是否覆盖题目约束，以及搜索笔记是否保留了已获得的证据。</p>
+<h2>二、核心方法</h2>
+<p>训练的对象是 <strong>Qwen3.5-35B-A3B</strong> 搜索策略模型。面对一道题，模型根据问题和已有结果生成查询、访问页面并选择下一步；环境返回搜索结果和页面证据，整个过程形成一条搜索轨迹。研究者先用正确的教师轨迹进行监督微调，再让模型自行搜索，根据答案和证据质量给予奖励，通过强化学习更新模型参数。</p>
+<p>这一过程需要题目、搜索环境和训练反馈配合：本地环境负责提供可重复交互，证据图为题目和奖励提供依据，而更新后的模型又参与筛选下一轮题目。</p>
+<h3>用本地环境支撑搜索交互</h3>
+<p>训练环境收录 FineWeb 和英文维基百科约 <strong>6.45 亿篇文档</strong>，提供两个工具：<code>search</code> 返回页面标题、链接、摘要和引用 ID；<code>visit</code> 根据 ID 或链接读取页面，并由辅助模型按照 Agent 指定的目标提取证据、生成摘要。</p>
+<p>为了让搜索结果兼顾实体名称和正文线索，环境分别对标题、全文和段落建立 BM25 索引，再融合三个排序。候选页面的摘要会与原问题、当前查询和搜索前的推理一起交给语言模型重排，让靠前结果更贴近 Agent 的下一步需求。</p>
+<p>同样的工具接口和最终重排方式也用于实时搜索评测。这样，训练时学到的查询、访问和证据整理方式，可以在不额外适配模型参数的情况下用于实时网页；但本地语料和真实互联网并不完全相同。</p>
+<h3>从证据图生成题目，再由当前策略筛选</h3>
+<p>合成多跳问题的起点是维基百科的超链接。系统先围绕抽样页面收集相邻页面和链接所在段落，再让语言模型从段落中提取“主体—关系—客体”事实。存在事实支持的实体关系构成<strong>证据图</strong>：多条路径从不同起点汇聚到同一个参考答案。</p>
+<p>出题模型从这些路径选择线索，并尽量间接描述中间实体，避免直接给出可以跳过搜索的名称。仅凭图生成题目仍不够：一个线索可能写错，或者图之外存在另一个同样符合条件的答案。因此，系统使用两条合成流程：</p>
+<ul>
+<li><strong>高吞吐流程</strong>批量生成候选题，先过滤答案泄露和明显搜索捷径，再由质量评审排序。盲测 Agent 只看到题目；如果经过持续搜索后答对，题目可以进入候选训练集；如果很快得出答案，则返回修改。</li>
+<li><strong>验证引导流程</strong>逐条检查题目线索是否受原始证据支持，并让搜索验证器检查参考答案是否违反线索、是否存在其他符合条件的答案。发现可靠缺陷后重新出题，最后再进行盲测和审查。</li>
+</ul>
+<p>两条流程服务不同阶段：监督微调更需要大量正确示范，强化学习则更依赖题目和参考答案的可靠性。第一轮训练后的策略会成为下一轮出题时的盲测者；它的成功、失败和搜索路径用于发现捷径、修改题目，并挑选仍有学习价值的任务。这个闭环并不保证题目绝对无歧义，但让题目难度能随策略变化而调整。</p>
+<h3>从成功轨迹到结果门控强化学习</h3>
+<p>监督微调阶段，教师模型对每道合成题采样多条搜索轨迹，只保留最终答对且没有过多错误或失败恢复过程的轨迹。对于偶发错误后成功纠正的示范，错误动作及环境反馈仍保留在历史中，但错误动作不计入监督损失，让模型看到如何恢复，而不直接学习该动作。</p>
+<p>搜索历史接近上下文限制时，教师会生成进展笔记，再从新上下文继续搜索。示范收集时使用较详细的笔记指令；构造训练样本时则替换为一般性的“记录进展”请求，避免把固定格式强加给后续策略。</p>
+<p>强化学习阶段，每道题由当前策略独立搜索多次。奖励不仅看最终答案，还使用生成题目时选中的证据路径，整理出一份私有的<strong>事实核对清单</strong>：</p>
+<ul>
+<li>最终报告中，清单事实缺失的比例记为 $Q$，用于衡量答案对题目约束的覆盖。</li>
+<li>每次上下文压缩时，评判模型检查上一份笔记和之后的工具结果能够支持哪些清单事实，以及新笔记保留了哪些。</li>
+</ul>
+<p>对于有 $T$ 次压缩的轨迹，设 $C$ 为完整清单，$E_t$ 为第 $t$ 次压缩前已有材料能够支持的清单事实，$N_t$ 为新笔记保留的部分，压缩损失为：</p>
+$$
+L=
+\begin{cases}
+\displaystyle\frac{1}{T}\sum_{t=1}^{T}\frac{|E_t\setminus N_t|}{|C|},&T>0,\\
+0,&T=0.
+\end{cases}
+$$
+
+<p>它按完整清单大小计算平均遗漏量：丢失已经有证据支持的相关事实会受到惩罚，没有压缩则不产生该项损失。</p>
+<p>如果直接把辅助分数与答案分数相加，策略可能提高报告覆盖率和笔记保留率，却没有提高答题准确率。因此最终奖励以答案正确性 $Y$ 为门控：</p>
+$$
+R=Y\left(1-\lambda_Q Q-\lambda_L L\right).
+$$
+
+<p>答案错误时奖励为零；答案正确时，报告遗漏和笔记丢失越少，奖励越高。实验中 $\lambda_Q=0.2$、$\lambda_L=0.1$，正确答案始终获得正奖励。</p>
+<p>每道题的多条轨迹组成一组，<strong>组内相对策略优化</strong>以组平均奖励为参照，而不除以奖励标准差：</p>
+$$
+A_i=R_i-\frac{1}{K}\sum_{j=1}^{K}R_j.
+$$
+
+<p>即使一组轨迹全部答对，只要证据覆盖或保留程度不同，也能得到不同的相对优势 $A_i$。</p>
+<p>长搜索耗时差异很大，同步等待会让少数慢轨迹拖住更新。该方法因此并行采样和训练：完整组完成评分后进入缓冲区，学习器从已完成的组累积梯度，较慢的搜索继续运行。异步过程可能让轨迹中的 token 来自不同版本的策略；过旧 token 不参与损失，其余 token 由重要性比率确定权重 $w_t$，比率超出范围时权重置零。实际优化目标为：</p>
+$$
+\mathcal{L}(\theta)=
+-\frac{1}{|\mathcal{T}|}\sum_{t\in\mathcal{T}}
+\operatorname{sg}(w_t)A_t\log\pi_\theta(a_t\mid h_t).
+$$
+
+<p>这里 $\mathcal{T}$ 是未因过旧而剔除的助手 token，$\operatorname{sg}$ 表示停止梯度；目标用轨迹的相对奖励调整这些动作的生成概率，同时控制策略更新带来的偏差。</p>
+<h2>三、实验</h2>
+<p>为了观察训练各阶段的变化，研究者在同一内部评测集上比较基座和各个检查点。准确率从基座的 <strong>17.5%</strong> 升至监督微调后的 <strong>46.8%</strong>，第一轮强化学习后达到 <strong>69.6%</strong>；使用更新后的策略重新合成题目并继续训练后，达到 <strong>73.1%</strong>。最后一轮提高了3.5个百分点，但这一阶段同时刷新了训练题目并继续优化，不能单独将增益全部归因于某一个组件。</p>
+<p><img alt="图9：强化学习训练动态与各阶段检查点的内部评测准确率" src="https://arxiv.org/html/2612.28290v1/training_progress.svg" /></p>
+<p>题目合成也体现了成本与质量的取舍：相同计算预算下，高吞吐流程每小时接受的题目约为验证引导流程的10倍；在题目质量盲评中，评判模型对94.1%的题目对更偏好验证引导后的版本。</p>
+<p>公开评测检验的是本地训练能否迁移。固定语料的 BrowseComp-Plus 上，Cirrus-Search-35B 使用 BM25 检索取得 <strong>95.54%准确率</strong>；论文列出的榜首系统使用不同检索器，准确率为95.18%。实时搜索中，单 Agent 在 BrowseComp 上取得85.6%准确率，在可使用工具的 HLE 纯文本子集上取得55.4%准确率；同一基座模型分别为61.0%和47.4%。</p>
+<p><img alt="图1：单 Agent、多 Agent 配置与基座及部分前沿模型的搜索评测对比" src="https://arxiv.org/html/2612.28290v1/figure-1-quest-cards.svg" /></p>
+<p>图中的 <strong>Cirrus-Search-35B-M</strong> 是推理时的多 Agent 配置，而非另一个训练出的模型：两个搜索者独立提出答案，同一检查点驱动的验证者比较证据，并可继续调用搜索工具。该配置在实时搜索 BrowseComp、HLE 和 DeepSearchQA 上分别取得89.1%准确率、59.4%准确率和90.9%宏平均 F1。</p>
+<p>边界也出现在公开任务中：单 Agent 的 DeepSearchQA 宏平均 F1 为88.0%，WideSearch 条目 F1 为79.5%，均落后于表中对应的最优系统。训练题目只包含单答案问题，而这两个基准包括寻找所有符合条件条目的任务；WideSearch 中文题目的条目 F1 为74.55%，低于英文题目的84.52%。这些差距与训练任务的答案形式及语言覆盖范围相符，但实验不能单独确定各因素的贡献。</p>
+<p><strong>论文标题</strong>：Training at the Capability Frontier: Self-Improving Search Agents via Policy-Guided Task Synthesis</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.28290.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-18_Training-at-the-Capability-Frontier-Self-Improving-Search-Agents-via-Policy-Guided-Task-Synthesis.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-18_Training-at-the-Capability-Frontier-Self-Improving-Search-Agents-via-Policy-Guided-Task-Synthesis.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
