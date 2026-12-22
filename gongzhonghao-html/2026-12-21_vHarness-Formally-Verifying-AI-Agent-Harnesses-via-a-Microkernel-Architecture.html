@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>vHarness: Formally Verifying AI Agent Harnesses via a Microkernel Architecture</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">vHarness: Formally Verifying AI Agent Harnesses via a Microkernel Architecture</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-23</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>华为等提出vHarness：用形式化验证微内核约束Agent异步控制，拦截63个故障场景</h1>
+<h2>一、引言</h2>
+<p>Agent在本地完成任务时，大模型负责生成回答和工具调用，真正组织对话、执行工具、管理插件的是外围运行框架，即<strong>Agent harness</strong>。如果框架在异步处理中出错，即使模型决策正确，也可能看到错乱的工具结果，或在用户取消后继续执行尚未启动的命令。</p>
+<p>这类问题难以靠局部补丁消除：一次工具调用往往要等待模型流、插件钩子和操作系统进程；等待期间，取消、分支切换或插件重载都可能改变共享状态。Pi和DeepSeek Harness的历史修复中，就反复出现这类状态竞争。</p>
+<p>vHarness将关键控制状态从快速变化的服务代码中分离出来，放入经过形式化验证的会话内核；界面、插件和外部I/O仍由原有服务处理。它不训练或修改大模型，而是约束模型输出进入工具执行和会话历史后的控制流程。</p>
+<p><img alt="图3：异步交错导致的上下文、工具执行和插件生命周期问题" src="https://arxiv.org/html/2612.20556v1/motiv-failures.svg" /></p>
+<h2>二、核心方法</h2>
+<p>一次Agent运行中，用户消息先形成模型上下文；模型提出工具调用后，框架检查参数、运行插件钩子，再启动工具并将结果写回历史。vHarness保留这条工作流，但要求关键状态变化经过会话内核：内核同步完成一次控制决策，返回下一步动作；服务异步执行动作，完成后再把事件交回内核。</p>
+<p>这种拆分要维护三类<strong>异步安全</strong>：已提交的工具调用必须与结果或取消标记配对；工具启动必须持有当前有效的授权；插件卸载必须等待依赖方和清理操作完成。</p>
+<p><img alt="图4：vHarness将未验证的服务与已验证的会话内核分离" src="https://arxiv.org/html/2612.20556v1/overview.svg" /></p>
+<h3>从工具提议到受控执行</h3>
+<p>vHarness把每个会话的关键状态放在内核私有内存中，服务通过描述符访问，而不是直接持有可修改对象。描述符包含槽位和代数；槽位复用时更新代数，旧回调因而不能借用新对象的身份。</p>
+<p>工具执行尤其需要这种隔离。模型提出调用后，内核先检查流是否正常结束以及必要的参数、路径规则，然后为等待中的调用保存私有的<strong>续接状态</strong>，通知服务运行插件钩子。钩子可以异步检查、拒绝或改写参数；每个结果返回后，内核再决定进入下一个钩子还是终止流程。</p>
+<p>钩子全部通过后，内核签发一次性的<strong>ActionCap</strong>，绑定当前任务代次和最终批准的参数字节。宿主在启动工具前兑换该授权：任务仍有效、实际参数与批准内容一致，且授权尚未使用时，才允许执行。Pi和DSH对钩子改写后的检查策略不同，vHarness用已验证的策略模式保留这种差异。</p>
+<p><img alt="图5：异步钩子通过内核私有续接状态衔接，最终签发一次性工具授权" src="https://arxiv.org/html/2612.20556v1/chokepoint-slot.svg" /></p>
+<p>内核还分别管理任务及资源预算、会话历史与提示视图、插件生命周期。大段消息文本留在服务侧，内核主要处理消息ID及配对关系；文件编辑则由服务寻找候选位置，内核检查实际字节范围。这样既避免把所有文本处理搬进验证范围，也让关键控制决策不依赖服务自行维护共享状态。</p>
+<h3>取消时先撤销权限，再处理迟到结果</h3>
+<p>单次内核调用同步完成，并不意味着整个Agent回合是原子的：工具和钩子仍在调用之间异步运行，取消也可能随时到来。vHarness因此给每个任务维护递增的<strong>epoch</strong>，用来区分当前工作与旧工作。</p>
+<p>例如，两个工具在同一批次运行时，用户按下Ctrl-C。内核立即推进epoch，把已经完成的结果与尚未完成调用的取消标记一起提交，使历史重新配对；旧工具稍后返回时，其来源epoch已过期，结果不会写入新上下文。授权若尚未兑换，也会因epoch失效而被拒绝。</p>
+<p><img alt="图6：取消推进任务epoch，并阻止旧工具结果污染后续对话" src="https://arxiv.org/html/2612.20556v1/interrupt-fencing.svg" /></p>
+<p>逻辑撤销不等于回滚：已启动的进程可能已经修改文件，物理退出和清理仍需异步完成。对于不要求取消工具的中途引导消息，内核则暂存消息，等当前工具批次全部结算后再写入历史，避免消息插到调用和结果之间。</p>
+<p>崩溃恢复采用提交门控日志：关键不可逆转换前持久化带长度和校验信息的记录；恢复时截去不完整尾部、重放有效前缀，并推进未完成任务的epoch。旧授权不能在恢复后继续使用。</p>
+<h3>从单次调用证明到宿主边界</h3>
+<p>为了验证跨多次调用的安全性，vHarness把抽象状态分为已提交部分、进行中部分和任务epoch：</p>
+$$\sigma=\langle S_{\text{com}},\;S_{\text{inflight}},\;E\rangle$$
+
+<p>其中，$S_{\text{com}}$保存已结算的历史、预算和插件状态，$S_{\text{inflight}}$暂存未完成调用、授权及重载，$E$记录任务epoch；这使内核能在等待工具结果时保持已提交历史的配对约束。</p>
+<p>Verus首先证明每次内核调用都符合抽象规则，包括结果只能结算对应调用、恢复不会重新激活旧权限；再对调用序列做归纳。若以$C$表示具体内核、$A$表示抽象规范，目标关系是：</p>
+$$\mathrm{Tr}_{\mathrm{fin}}(C)\subseteq\mathrm{Tr}_{\mathrm{fin}}(A)$$
+
+<p>这表示具体内核产生的每条有限调用轨迹，都必须是规范允许的轨迹，即迟到回调跨越多少次后续调用也不能恢复过期权限。</p>
+<p><img alt="图7：从单次内核调用、调用轨迹到宿主组合的三层验证" src="https://arxiv.org/html/2612.20556v1/verification-three-layers.svg" /></p>
+<p>外部效果还有一道边界：若宿主兑换授权后、启动进程前再次等待，取消事件仍可能插入。因此，组合验证要求宿主遵守本地适配规则，例如兑换与启动之间不能让出执行权、授权回执只能消费一次。针对veriDSH的宿主模型，证明在这些规则成立时可把内核保证延伸到工具启动等外部效果；实际TypeScript适配层则通过静态检查、故障注入和差分模糊测试检验，而非全部纳入Verus证明。</p>
+<p>插件差异由专门的已验证模块处理：veriPi按版本切换平面钩子；veriDSH维护无环依赖图，在热重载时等待活动依赖方退出，并按逆序完成清理。</p>
+<h2>三、实验</h2>
+<p>研究者将vHarness接入Pi 1.4.0和DeepSeek Harness 0.2.2-rc.1，分别构建veriPi和veriDSH。两者合计通过原项目的<strong>17,719项测试</strong>，且拦截全部<strong>63个被评估的故障复现场景</strong>，覆盖上下文配对、工具授权和插件生命周期等问题。</p>
+<p>历史缺陷分析检验的是更广的适用范围：在两项目846项有状态控制与仲裁相关修复中，研究者判断440项可由该设计结构性防止，占<strong>52.0%</strong>。其余问题包括内核边界之外的旧日志格式迁移和外部进程行为；这一比例不是对所有Agent故障的检出率。</p>
+<p>性能方面，在Node.js上的1,960个预热回合中，veriPi和veriDSH的回合控制延迟中位数分别增加1.01毫秒和1.09毫秒。包含搜索、编辑、取消和压缩的10回合工作流中，当每次模型请求延迟为1.5秒时，相比未修改框架，两者端到端耗时增加0.23%—0.30%。</p>
+<p><img alt="图10：多工具工作流在不同模型响应延迟下的端到端耗时" src="https://arxiv.org/html/2612.20556v1/fig12b-pacing.svg" /></p>
+<p>崩溃持久化有单独成本：在实验所用ext4/LVM存储上，启用可选的崩溃安全磁盘日志后，10回合额外增加0.99—1.20秒。这个配置提供默认非同步落盘日志不具备的崩溃恢复保证，不能与前述低开销结果混为一谈。</p>
+<p><strong>论文标题</strong>：vHarness: Formally Verifying AI Agent Harnesses via a Microkernel Architecture</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.20556.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-21_vHarness-Formally-Verifying-AI-Agent-Harnesses-via-a-Microkernel-Architecture.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-21_vHarness-Formally-Verifying-AI-Agent-Harnesses-via-a-Microkernel-Architecture.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
