@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StrideKV: Accelerating Batched Long-Context Decoding via Periodic Reuse of Retrieved KV Cache</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">StrideKV: Accelerating Batched Long-Context Decoding via Periodic Reuse of Retrieved KV Cache</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-24</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>北大StrideKV：周期复用KV缓存，A100批量解码吞吐较ShadowKV提升34.4%—66.0%</h1>
+<h2>一、引言</h2>
+<p>长上下文模型在生成每个新token时，都要利用此前内容的KV缓存。上下文越长、并发请求越多，缓存对GPU显存的压力就越大。</p>
+<p>一种做法是将历史缓存卸载到CPU，每一步根据当前查询挑选相关条目，再加载到GPU参与注意力计算。但节省显存之后，反复挑选和搬运数据又可能成为解码瓶颈。按查询变化自适应地复用缓存看似可以减少检索，却会在同步批处理中遇到新问题：不同请求需要重新检索的时刻不一致，一个请求等待，整个批次都可能停下来。</p>
+<p>StrideKV研究的是<strong>长上下文解码时，历史KV工作集应当多久刷新一次</strong>。它基于ShadowKV，不修改模型参数，而是让同一批请求按照统一周期检索：检索步更新工作集，中间步骤直接复用GPU上的结果。</p>
+<h2>二、核心方法</h2>
+<p>StrideKV处理的是模型逐token生成过程中的历史KV访问。每一层先根据当前token计算查询，再决定是检索历史缓存，还是复用上一次检索的结果；模型随后结合近期生成的KV执行注意力计算，继续经过前馈网络，得到下一步预测。改变的是缓存调度，而不是模型训练或注意力、前馈网络本身。</p>
+<h3>为什么按请求自适应刷新会拖慢批处理？</h3>
+<p>在每步检索的方案中，系统始终用当前查询选择历史位置，因此工作集能及时更新，但每次都要付出选择和数据加载的代价。</p>
+<p>自适应方案尝试复用或预先准备工作集：如果当前查询变化不大，就使用已有结果；变化较大时，再针对当前查询立即检索，这一步称为<strong>纠正</strong>。问题在于，同步批处理中的请求通常不同，纠正发生的层和时间也不一致。只要某个请求的当前层需要等待纠正，其他请求就不能独立推进到下一层。</p>
+<p>这种等待会随批次扩大而放大。假设单个请求在某层某步需要纠正的概率为$p$，且请求之间的纠正事件相互独立，批次大小为$B$时，至少一个请求需要纠正的概率为：</p>
+$$q_B=1-(1-p)^B.$$
+
+<p>这说明，即使单请求的纠正并不频繁，大批次遇到等待的概率仍可能很高；独立性只是解释这一现象的简化假设。</p>
+<h3>用统一时钟刷新历史工作集</h3>
+<p>StrideKV的出发点是：相邻生成步骤往往依赖上下文中相近的位置，因此刚刚选出的历史KV，可能在接下来的短时间内仍然有用。</p>
+<p>它为整个批次设置相同的刷新周期$s$。以$s=2$为例，第0、2、4步根据各请求的当前查询分别检索；第1、3、5步则全部复用各自已经放在GPU上的工作集。<strong>统一的是检索时间，不是不同请求选择的内容。</strong></p>
+<p><img alt="图3：StrideKV周期检索并复用GPU上的历史KV工作集" src="https://arxiv.org/html/2612.35527v1/04_method_overview.svg" /></p>
+<p>对某一注意力层，令$\mathcal W_t$表示第$t$步的历史工作集，其中包含选中的位置及其GPU端KV状态；$q_t$是当前查询。工作集按下式更新：</p>
+$$
+\mathcal W_t=
+\begin{cases}
+\operatorname{Retrieve}(q_t), & t\bmod s=0,\\
+\mathcal W_{t-1}, & \text{otherwise}.
+\end{cases}
+$$
+
+<p>这意味着检索步执行历史位置选择和所需状态加载，复用步则同时沿用位置和KV状态，不再执行这两项历史检索操作。</p>
+<p>复用并不是停止处理新token。每一步产生的新KV仍会加入<strong>近期集合</strong>，注意力同时使用近期集合与历史工作集。因而，跳过的是历史工作集刷新，而不是注意力计算或新token的KV更新。</p>
+<h3>刷新频率如何影响速度与精度？</h3>
+<p>在$T$个解码步骤中，每层的历史检索次数从$T$降为$\lceil T/s\rceil$。如果基线解码时间中，可在复用步跳过的历史检索部分占比为$f$，并假设各部分成本不变，串行成本模型给出的渐近理想加速比为：</p>
+$$S_{\rm ideal}(s)=\frac{1}{(1-f)+f/s}.$$
+
+<p>这个估算表明，原本检索占比越高、刷新周期越长，可节省的时间越多；实际收益还受缓存命中、执行开销和任务重叠影响。</p>
+<p>代价是历史选择最多会滞后$s-1$步。如果当前查询需要新的上下文位置，复用旧工作集可能改变预测。$s=1$退化为每步检索，默认的$s=2$则在减少检索和控制误差之间取折中。</p>
+<h2>三、实验</h2>
+<p><strong>先看瓶颈是否真实存在。</strong>在A100上使用Llama-3-8B-1M、60K上下文和2,048 token检索预算时，ShadowKV的历史选择、加载及缓存维护占解码关键路径的68.3%—77.1%，对应批次大小$B=8$—32。关键路径占比衡量的是会限制整体解码进度的时间，而非简单累加所有设备活动时间。</p>
+<p><img alt="图2：60K上下文下ShadowKV的检索成本占解码关键路径的大部分" src="https://arxiv.org/html/2612.35527v1/refresh_breakdown_60k.svg" /></p>
+<p>为检查自适应纠正，研究者在ShadowKV后端实现了受FreeKV启发的变体。15K上下文下，不同请求组成的批次从$B=1$增至32时，至少一个请求触发纠正的层—步骤比例从13.98%升至83.50%；复制同一请求形成的批次则接近单请求水平。相应地，该变体相对ShadowKV的吞吐收益从$B=1$时的17.31%变为$B=32$时的−3.14%。</p>
+<p><img alt="图1：不同请求与复制请求的批次级纠正频率" src="https://arxiv.org/html/2612.35527v1/correction_composition.svg" /></p>
+<p><img alt="图1：不同请求批次下自适应方案与StrideKV的吞吐对比" src="https://arxiv.org/html/2612.35527v1/adaptive_bar_panel.svg" /></p>
+<p>直接分析完整FreeKV系统也观察到类似现象：60K上下文下，$B=1$到32时，批次级纠正比例从15.87%升至88.97%，推测式召回与模型计算的重叠比例则从71.50%降至3.60%。这说明大批次不仅更容易等待纠正，原本试图隐藏的召回开销也更多暴露出来。</p>
+<p><strong>再看短期复用是否可靠。</strong>在32个QA2请求中，相邻步骤选中位置的平均保留率为79.11%。使用同一参考token前缀比较预测时，$s=2$与每步检索在1,856个有效位置上的top-1一致率为99.41%；这不是自由生成时整条回答完全相同的比例。同一组请求自由生成时，两者有21/32条回答逐token一致，任务答对数分别为22/32和21/32。</p>
+<p>更大范围的128K RULER评测覆盖四个模型、十项任务。$s=2$相对ShadowKV的四模型平均分变化为<strong>下降0.60个百分点</strong>，其中Llama-3.1-8B下降1.44个百分点，说明影响并非各模型完全一致。LongBench v2只在Llama-3-8B-1M上测试了无需截断的297个样本：StrideKV答对81题，ShadowKV答对82题，差0.34个百分点。</p>
+<p><strong>最后看吞吐与步长取舍。</strong>在单张A100、60K—244K上下文下，两个模型分别使用各自可容纳的最大批次；StrideKV与ShadowKV批次相同，$s=2$的吞吐比ShadowKV高34.4%—66.0%。下图中与全注意力的对比还包含可容纳批次大小不同带来的影响，不能全部归因于周期复用。</p>
+<p><img alt="图4：Llama-3-8B-1M在不同上下文长度下的解码吞吐" src="https://arxiv.org/html/2612.35527v1/fig4a_throughput_llama.svg" /></p>
+<p><img alt="图4：GLM-4-9B-1M在不同上下文长度下的解码吞吐" src="https://arxiv.org/html/2612.35527v1/fig4b_throughput_glm.svg" /></p>
+<p>在Llama-3-8B-1M的60K、$B=48$、1,024 token检索预算下，StrideKV达到627.88 token/s，ShadowKV为378.33 token/s。与同一ShadowKV后端改写的LServe、TokenSelect、RefreshKV调度，以及完整FreeKV系统相比，StrideKV吞吐高4.5—26.2倍；这些数字对应所测实现和配置，而非对原方法所有部署的结论。</p>
+<p>步长消融显示，$s=3$在六组吞吐配置中达到$s=1$的1.65—2.09倍，但三个原生支持128K以上上下文的模型在RULER上的平均分相对$s=1$下降1.41个百分点。相比之下，$s=2$的吞吐为1.34—1.66倍，三模型平均分下降0.65个百分点。</p>
+<p><img alt="图5：Llama模型在不同刷新步长下的吞吐对比" src="https://arxiv.org/html/2612.35527v1/fig5a_stride_llama.svg" /></p>
+<p><img alt="图5：GLM模型在不同刷新步长下的吞吐对比" src="https://arxiv.org/html/2612.35527v1/fig5b_stride_glm.svg" /></p>
+<p><strong>论文标题</strong>：StrideKV: Accelerating Batched Long-Context Decoding via Periodic Reuse of Retrieved KV Cache</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.35527.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-22_StrideKV-Accelerating-Batched-Long-Context-Decoding-via-Periodic-Reuse-of-Retrieved-KV-Cache.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-22_StrideKV-Accelerating-Batched-Long-Context-Decoding-via-Periodic-Reuse-of-Retrieved-KV-Cache.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
