@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nested-MoE: Learning a Model Family Across Memory Budgets from One Pretrained MoE</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">Nested-MoE: Learning a Model Family Across Memory Budgets from One Pretrained MoE</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-25</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>阶跃星辰等提出 Nested-MoE：单个 MoE 构建多预算模型族，Qwen 半专家数保留 97.1% 平均分</h1>
+<h2>一、引言</h2>
+<p>MoE 模型每次处理一个 token 时，只激活少量专家，但通常仍需将所有可路由专家的权重放在显存中。因此，计算量较低不代表模型能装进小显存设备。面对不同硬件预算，分别训练或压缩多个模型，又会增加适配和存储成本。</p>
+<p>一种替代方案是让多个子模型共享权重：按宽度裁剪网络，可以从同一个检查点导出不同规模的模型，但裁剪会改变预训练投影的形状，轻量恢复后可能难以保持推理能力。直接删除完整专家能保留投影结构，却面临另一个问题：专家删掉后，后续层的输入和专家间的配合都会变化，依据完整模型计算的一次性排序未必可靠。</p>
+<p><strong>Nested-MoE</strong> 的目标是把一个预训练 MoE 变成一组严格嵌套的子模型：先为每层专家安排统一顺序，再通过联合蒸馏恢复不同预算下的能力，最终从同一个检查点按需导出。</p>
+<h2>二、核心方法</h2>
+<p>整个过程分为两阶段。第一阶段冻结原模型，用少量推理轨迹逐步删除专家，得到适用于多个预算的专家顺序；第二阶段固定顺序，从冻结教师生成的回答中学习，同时减少不同子模型之间的梯度干扰。恢复后，部署者只需按目标预算取出每层专家的相应前缀及路由器参数。</p>
+<p><img alt="图2：Nested-MoE 的专家排序与联合蒸馏流程" src="https://arxiv.org/html/2612.37744v1/pipeline_arxiv_20261216.svg" /></p>
+<h3>从完整模型逐步确定专家顺序</h3>
+<p>假设每层原有 $E$ 个可路由专家，子模型 $M_b$ 保留其中排在前面的 $b$ 个。较小子模型的专家池严格包含在较大子模型中；推理时，每个 token 仍从当前专家池中选择固定数量的专家。视觉编码器、注意力层和始终激活的共享专家不随预算裁剪。</p>
+<p><strong>嵌套的是专家池，不是 token 的实际路由结果</strong>：同一个 token 在不同预算下可能选择不同的专家。这样，保留专家的内部宽度和投影形状不变，而专家权重占用随保留数量线性变化。</p>
+<p>排序从完整模型开始，按预设预算逐级向下删除专家。每跨越一个预算边界，方法都会让当前子模型重新处理一批校准轨迹，收集各层输入；评估删除候选时，再把这些输入送入完整专家池，作为重建参照。这使排序能够跟踪前面删除操作造成的输入变化。</p>
+<p>在某一层，记 $D$ 为已经删除的专家集合，$G_{ee'}$ 为专家 $e$ 与 $e'$ 的路由加权输出在校准位置上的内积之和。删除候选专家 $e$ 带来的重建误差变化为：</p>
+$$
+\Delta(e\mid D)=G_{ee}+2\sum_{e'\in D}G_{ee'}.
+$$
+
+<p>这个代价同时考虑候选专家自身的输出，以及它与已删除专家之间可能为正或为负的相互作用：如果两个输出原本互相抵消，删掉其中一个后再删除另一个，反而可能降低误差。每次预算转换内，路由权重保持固定，不会为每个候选重新运行路由。</p>
+<p>平均误差还不足以保护回答格式。推理结束标记 <code>&lt;/think&gt;</code> 和回复结束标记 <code>&lt;|im_end|&gt;</code> 对应的位置很少，错误却可能让模型无法正常给出最终答案。为此，方法分别计算删除专家后在结束位置和完整回答位置的输出保留度：</p>
+$$
+R_m(D)=1-\frac{\sum_{e,e'\in D}G^m_{ee'}}
+{\sum_{e,e'=1}^{E}G^m_{ee'}},
+\quad m\in\{\mathrm{resp},\mathrm{end}\}.
+$$
+
+<p>这里的保留度是 <strong>1 减去归一化重建误差</strong>，并非最终答案准确率。候选删除需要满足：</p>
+$$
+R_{\mathrm{end}}(D\cup\{e\})\geq
+R_{\mathrm{resp}}(D\cup\{e\}).
+$$
+
+<p>这要求结束位置的相对重建误差不高于完整回答上的误差；若没有候选满足条件，就选择结束位置保留度最高的专家。每次从合格候选中删除代价最低者，最后将删除顺序反转，便得到各预算共用的专家顺序。</p>
+<h3>用验证结果保护小模型的联合蒸馏</h3>
+<p>专家顺序确定后，不同预算的子模型仍可能因裁剪损失能力，需要联合恢复。训练使用带标准答案的提示词：冻结教师先为每条提示词离线生成一个回答，不按正确与否过滤；每次更新再随机抽取两个不同预算，让大小子模型学习同一教师回答上的 token 分布。</p>
+<p>对预算 $s$，设 $c^T_{q,t}$ 是提示词及教师回答在位置 $t$ 之前的前缀，$p_0$ 和 $p_\theta^{(s)}$ 分别是教师与子模型的下一 token 分布，训练目标为：</p>
+$$
+\mathcal{L}_{s}=\frac{1}{N}\sum_q\sum_{t=1}^{|y_q^T|}
+D_{\mathrm{KL}}\!\left(
+p_0(\cdot\mid c^T_{q,t})\,
+\|\,p_\theta^{(s)}(\cdot\mid c^T_{q,t})
+\right).
+$$
+
+<p>该损失让两个子模型在相同教师轨迹上逼近教师分布，两个预算的损失等权；每个批次只需一次教师前向计算。教师和视觉编码器保持冻结，其余可训练权重在共享模型中更新。</p>
+<p>共享专家也会造成冲突：某个专家可能是小模型能力的必要部分，却在大模型中与更多专家共同工作，利于大模型的更新可能破坏小模型已经答对的问题。于是，每次更新前，小模型还会对每条提示词独立生成一个<strong>探测回答</strong>，但这个回答不进入蒸馏损失。</p>
+<p>确定性验证器检查回答是否正常结束、是否恰有一个 <code>&lt;/think&gt;</code>，以及其后的非空答案经规范化后是否与标准答案完全一致。若通过，就对该提示词屏蔽大模型在重叠专家上的直接权重梯度；小模型仍可更新这些专家，路由器等其他组件也继续接收梯度。具体实现保留反向传播的输入梯度，因此并未整体切断大模型的梯度。</p>
+<p>这是一种按回答选择的保护，而非冻结小模型或保证其预测永不改变。没有可验证标准答案、格式不合规或答案不匹配时，样本退回普通联合蒸馏；额外生成探测回答也会增加训练开销。</p>
+<h2>三、实验</h2>
+<p>实验覆盖 Qwen、GLM、DeepSeek 三个系列的七个多模态 MoE 基座，在七个多模态和两个纯文本基准上评估。每个基座测试八档预算，保留每层原有路由专家的 $1/16$ 至全部；各预算的<strong>平均分</strong>对九项基准等权平均。恢复阶段使用同一批 15,965 条提示词、125 次更新；专家排序在每个预算转换处使用相同的 300 条多模态推理轨迹校准。</p>
+<p>首先看不更新权重的排序能力。与七种单次评分剪枝方法及多轮基线 NAEE 比较时，Nested-MoE 在七个基座中的五个取得最高的八预算平均分。以 Qwen3-VL-30B-A3B-Thinking 为例，保留每层 32 个专家时，Nested-MoE 得分为 <strong>46.13</strong>，NAEE 为 <strong>33.90</strong>，说明逐步排序在该紧预算配置下更有效。</p>
+<p><img alt="图3：七个基座上免训练专家排序的准确率比较" src="https://arxiv.org/html/2612.37744v1/frozen_six_pareto_arxiv.svg" /></p>
+<p>联合恢复后，七个基座的八预算平均分均高于第一阶段；与宽度裁剪方法 Star Elastic、MoSE 相比，平均分高出 <strong>10.08—35.74 分</strong>。具体到 Qwen3.5-35B-A3B，保留一半路由专家时，九项基准平均分为 <strong>70.97</strong>，冻结教师为 <strong>73.11</strong>，保留教师平均分的 <strong>97.1%</strong>；BF16 权重显存从 <strong>65.4 GiB</strong> 降至 <strong>35.4 GiB</strong>。这一显存口径是常驻模型权重，不包含全部运行时开销。</p>
+<p><img alt="图1：不同显存预算下的子模型及准确率—权重显存关系" src="https://arxiv.org/html/2612.37744v1/teaser_arxiv.svg" /></p>
+<p>与从相同第一阶段顺序出发的 Sandwich KD 比较，Nested-MoE 在七个基座中的六个取得更高的八预算平均分；例外是 DeepSeek-V4.1-Flash，前者为 <strong>67.05</strong>，Sandwich KD 为 <strong>67.33</strong>。因此，联合恢复有效，但验证保护并非在每个基座和预算下都占优。</p>
+<p>消融实验则检验结束位置约束是否确实保护回答形成。在 Qwen3.5-35B-A3B 上，加入约束后，冻结排序在结束位置的平均重建误差从 <strong>0.309</strong> 降至 <strong>0.172</strong>；恢复后的八预算平均分从 <strong>61.07</strong> 升至 <strong>62.22</strong>。这与约束的设计目标一致：减少关键边界的破坏，让更多回答能够被解析和验证。</p>
+<p><img alt="图4：结束位置约束对重建误差、回答形成与验证的影响" src="https://arxiv.org/html/2612.37744v1/closure_ablation.svg" /></p>
+<p>最后，针对梯度保护规则，Qwen3.5-35B-A3B 上的验证式掩码比不加掩码的双预算蒸馏高 <strong>0.85 分</strong>，比无条件掩码高 <strong>0.28 分</strong>；在 Qwen3-VL-30B 上，对应优势分别为 <strong>0.16 分</strong>和 <strong>0.13 分</strong>。按相同提示词数量随机掩码也略逊于验证式掩码，但两者覆盖的教师 token 数并不相同，因此这一对照支持验证信号有价值，尚不能将差异全部归因于提示词选择。</p>
+<p><img alt="图5：验证式掩码的触发比例与不同预算下的效果" src="https://arxiv.org/html/2612.37744v1/mechanism_diagnostics.svg" /></p>
+<p><strong>论文标题</strong>：Nested-MoE: Learning a Model Family Across Memory Budgets from One Pretrained MoE</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.37744.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-23_Nested-MoE-Learning-a-Model-Family-Across-Memory-Budgets-from-One-Pretrained-MoE.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-23_Nested-MoE-Learning-a-Model-Family-Across-Memory-Budgets-from-One-Pretrained-MoE.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
