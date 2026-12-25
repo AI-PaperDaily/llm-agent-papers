@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asynchronous RL Done Right: Balance the Nodes Before Bounding Staleness</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">Asynchronous RL Done Right: Balance the Nodes Before Bounding Staleness</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-26</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>Async RL先平衡训练与采样节点：8节点数学推理达标提速1.47—2.24倍</h1>
+<h2>一、引言</h2>
+<p>大模型强化学习后训练通常交替完成两件事：让模型生成回答或交互轨迹，再根据反馈更新模型参数。同步执行时，训练往往需要等待最慢的轨迹结束，GPU容易空闲。</p>
+<p><strong>分离式异步强化学习（Async RL）</strong>把生成和训练放到不同节点并行执行，但训练器可能用到旧版本模型产生的数据。常见做法是设置最大权重陈旧度 $W_{\max}$，限制生成和训练之间相差的参数版本数。问题是，相同上限下，训练器实际拿到的数据可能新旧差别很大。</p>
+<p>这项工作研究固定GPU预算下的另一决定因素：<strong>训练节点与采样节点的比例</strong>。研究通过吞吐和排队模型解释节点分配如何影响数据陈旧度，再用数学推理和多轮软件工程Agent实验检验其效果。</p>
+<h2>二、核心方法</h2>
+<p>异步训练并没有改变模型需要学习的任务。数学推理实验中，采样端针对同一题目生成一组回答，根据答案得到奖励；训练端比较组内奖励，计算相对优势，再更新策略模型。每批数据只用于一次优化器更新，并使用截断重要性采样权重，修正采样策略与训练策略的差异。</p>
+<p>Agent实验中，一条轨迹则包含多轮模型生成与沙箱工具执行：模型根据任务和环境观察采取动作，环境返回结果，交互结束后产生训练反馈。更新后的模型权重再广播给采样端。</p>
+<p>两端并行时，已完成并评分的轨迹组先进入先进先出缓冲区。训练器取批次时检查其版本差；超过 $W_{\max}$ 的组会被退回并重新生成，而合格数据用于更新参数。</p>
+<p><img alt="图2：分离式异步强化学习中的采样、缓冲与训练流程" src="https://arxiv.org/html/2612.39594v1/data_buffer.svg" /></p>
+<h3>节点比例先决定瓶颈</h3>
+<p>在固定节点总数下，增加训练节点会加快前向和反向计算，却会减少采样节点；反过来，多分配采样节点又可能让训练器来不及消费数据。一次更新的耗时近似由较慢的一端决定：</p>
+$$
+T_{\text{step}}\approx\max\!\left(
+T_{\text{train}}(N_{\text{train}})+T_{\text{ovh}}^{\text{train}},
+T_{\text{rollout}}(N_{\text{rollout}})+T_{\text{ovh}}^{\text{rollout}}
+\right).
+$$
+
+<p>其中两项分别是训练端和采样端准备一个批次的时间，加上各自无法与对方重叠的开销；较慢的一端决定整体步时。</p>
+<p>如果训练更慢，系统处于<strong>训练受限</strong>状态：完成的轨迹不断积压，等待时会逐渐变旧。如果采样更慢，系统处于<strong>采样受限</strong>状态：缓冲区接近空，但训练节点可能等待新数据。</p>
+<p>因此，配置时应先固定并行策略和运行时优化，再用短时间剖析寻找两端耗时接近的位置。若相邻节点比例的步时差不多，选择略偏采样受限的一侧，通常更容易避免队列持续积压。</p>
+<h3>队列如何产生数据陈旧度</h3>
+<p>版本差从轨迹初始预填充开始计算，到训练器消费时结束；每次优化器更新使权重版本加一。所以，数据即使没有在缓冲区排队，生成期间也可能已经变旧。</p>
+<p>设 $C$ 为正在生成的轨迹组数，$Q$ 为已完成、正在排队的组数，$\lambda$ 为每次更新平均出队的组数，$h$ 为框架记录方式带来的偏移。稳态下，平均陈旧度近似为：</p>
+$$
+\mathbb{E}[S]\approx h+\frac{C}{\lambda}+\frac{Q}{\lambda}.
+$$
+
+<p>这个关系把陈旧度拆成生成期间和排队期间两部分；触发重生成时，出队组数还包括被退回的旧数据。</p>
+<p>在采样受限、没有重生成时，队列接近空，且每步消费批大小 $B$ 个组，陈旧度约为 $h+C/B$。在训练受限时，$Q$ 持续增长，陈旧度会升至上限或缓冲区容量所限制的水平。</p>
+<p>这也解释了 $W_{\max}$ 的定位：它是<strong>安全上限</strong>，不是实际陈旧度的直接设定值。上限过紧会丢弃已完成轨迹；只要合格数据已经足够供应，继续放宽上限也不会消除训练或采样瓶颈。实践中可先通过短跑估计空队列陈旧度，再把上限设得稍高，以容纳轨迹完成时间的波动。</p>
+<h3>损失和监控决定能否承受旧数据</h3>
+<p>节点平衡能减少排队，却不能保证所有训练配置对同样的旧数据都稳定。数学推理实验比较了两种损失聚合：<strong>样本级</strong>先对每条回答内部的token取平均，再平均所有回答；<strong>token级</strong>直接对批次中所有token取平均，因此长回答占更大权重。</p>
+<p>对批次 $\mathcal B$、每题 $G$ 条回答 $y_i$，令 $\ell_{i,t}(\theta)$ 为单个token的策略优化项，两种目标分别为：</p>
+$$
+\mathcal J_{\text{sample}}(\theta)=
+\frac{1}{BG}\sum_{x\in\mathcal B}\sum_{i=1}^{G}
+\frac{1}{|y_i|}\sum_{t=1}^{|y_i|}\ell_{i,t}(\theta),
+\qquad
+\mathcal J_{\text{token}}(\theta)=
+\frac{1}{\sum_{x\in\mathcal B}\sum_{i=1}^{G}|y_i|}
+\sum_{x\in\mathcal B}\sum_{i=1}^{G}\sum_{t=1}^{|y_i|}\ell_{i,t}(\theta).
+$$
+
+<p>两者使用相同的单token优化项，区别在于一条长回答对整体更新的相对影响。</p>
+<p>训练期间还需监控<strong>训练—采样不匹配</strong>：同一token在训练端与采样端的对数概率可能不同，原因既包括参数版本变化，也包括两端实现、数值计算和MoE路由差异。研究使用各训练任务早期的平均差异作为基线，观察后续差异是否异常增长，并配合周期性的下游任务评测。</p>
+<h2>三、实验</h2>
+<p>数学推理部分在8个GB300节点上进行了59次实验，从经过监督微调的Qwen3-4B和Qwen3-30B-A3B出发，用DAPO-Math训练。下游指标是AIME 2024与2025的平均准确率，按每题32次采样评估；每种配置只运行一次。</p>
+<p>首先，节点重分配同时改善了速度和数据新鲜度。Qwen3-4B采用样本级损失时，训练:采样从1:7调整为接近平衡的2:6，平均步时从338秒降至157秒，实际陈旧度从随上限增长降至约2.8—3.2。相同上限下，2:6完成300步的端到端耗时为12.9—13.4小时，1:7则为25.1—27.2小时。</p>
+<p><img alt="图3：不同节点比例下的训练、采样和整体步时" src="https://arxiv.org/html/2612.39594v1/thr_node_ratio_bottlenecks.svg" /></p>
+<p>吞吐相近也不意味着数据同样新鲜。Qwen3-30B-A3B关闭R3、$W_{\max}=28$ 时，2:6与3:5的步时分别为277秒和275秒，实际陈旧度却分别为21.8和2.1。前者仍略偏训练受限，后者处于采样受限侧。</p>
+<p>仅靠收紧上限也有代价。Qwen3-4B的2:6配置将 $W_{\max}$ 设为2时，17%的出队组被丢弃并重新生成，平均步时增加28%；当上限已足以避免重生成时，再放宽上限没有带来吞吐收益。</p>
+<p><img alt="图5：最大陈旧度上限与节点比例对步时和实际陈旧度的影响" src="https://arxiv.org/html/2612.39594v1/wmax_step_time_staleness.svg" /></p>
+<p>稳定性比较显示，损失聚合方式会改变对旧数据的容忍度。Qwen3-4B在1:7配置下，两种损失的实际陈旧度同为15.9时，样本级损失最终达到59.8% AIME准确率，token级损失则崩溃至0.0%。全部59次实验中，实际陈旧度低于15的44次均未崩溃，高于15的15次有8次崩溃；这个分界依赖模型和训练配置，不能视为通用阈值。</p>
+<p><img alt="图7：Qwen3-4B在不同损失聚合方式下的陈旧度与稳定性" src="https://arxiv.org/html/2612.39594v1/stab4b_tolerance.svg" /></p>
+<p>MoE模型的R3通过在训练时重放采样阶段的专家选择，降低路由差异。但在所测默认实现中，路由元数据传输也拖慢了采样，使系统平衡点发生变化。因此，开启R3后的稳定性改善不能全部归因于路由匹配；改变这类运行机制后，需要重新测量节点比例。</p>
+<p><img alt="图9：开启与关闭R3时训练—采样对数概率差异的比较" src="https://arxiv.org/html/2612.39594v1/moe_mismatch_baseline.svg" /></p>
+<p>对于崩溃预警，八次崩溃都先出现训练—采样不匹配上升，随后AIME准确率下降，训练奖励明显下降则更晚。在实际陈旧度至少为15的评估区间内，使用早期均值归一化的对数概率差预测下一检查点准确率下降至少10个百分点，其AUROC为0.90；仅用平均陈旧度为0.72。这个分析只有8个崩溃区间，阈值仍需按任务校准。</p>
+<p><img alt="图10：八次崩溃中不匹配、训练奖励与AIME准确率的变化" src="https://arxiv.org/html/2612.39594v1/diag_lead_time.svg" /></p>
+<p>多轮Agent实验使用Nemotron-3.5-Lightning-30B-A3B，在16个GB200节点上运行60步。4:12的训练:采样比例达到7.8步/小时，但处于训练受限状态，队列陈旧度随时间上升；6:10转为采样受限，吞吐降至6.9步/小时，陈旧度则更稳定。多轮轨迹需要较高并发，即使缓冲区接近空也仍有约3—4个版本的陈旧度。该实验没有下游任务评测，因此验证的是吞吐和排队行为，而非Agent最终能力。</p>
+<p><img alt="图13：多轮Agent训练中节点比例、陈旧度和吞吐的关系" src="https://arxiv.org/html/2612.39594v1/swe_ratio_sweep.svg" /></p>
+<p><strong>论文标题</strong>：Asynchronous RL Done Right: Balance the Nodes Before Bounding Staleness</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.39594.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-24_Asynchronous-RL-Done-Right-Balance-the-Nodes-Before-Bounding-Staleness.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-24_Asynchronous-RL-Done-Right-Balance-the-Nodes-Before-Bounding-Staleness.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
