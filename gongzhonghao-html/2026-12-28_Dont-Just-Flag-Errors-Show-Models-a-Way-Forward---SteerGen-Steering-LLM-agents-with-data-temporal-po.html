@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Don't Just Flag Errors, Show Models a Way Forward - SteerGen: Steering LLM agents with data-temporal policies</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">Don't Just Flag Errors, Show Models a Way Forward - SteerGen: Steering LLM agents with data-temporal policies</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2026-12-30</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>伊利诺伊大学SteerGen：用时序数据策略引导Agent纠错，τ²-bench任务完成率最高提升18.42pp</h1>
+<h2>一、引言</h2>
+<p>客服、预订等Agent任务往往需要连续调用多个工具，并在整个过程中遵守业务规则。例如，退款前要验证用户身份，预订设备后还要购买匹配的保修服务。判断一次调用是否合法，既要看此前发生过什么，也要看它是否会让后续流程陷入无法合规完成的状态。</p>
+<p>已有护栏通常在工具执行前检查调用：有的方法只返回允许或拒绝；有的方法使用更灵活的时序规则和求解器，但求解器可能无法在给定时间内得出结论。即使拦截成功，模型也未必知道该如何补救，可能反复尝试同一个错误动作。</p>
+<p>伊利诺伊大学提出的 <strong>SteerGen</strong> 把检查和纠错结合起来：它用受约束的策略语言描述跨步骤规则，在执行前判断一次调用是否保留合规完成的可能；拒绝调用时，还向模型提供可替换参数、前置步骤或不可执行的原因。</p>
+<h2>二、核心方法</h2>
+<p>SteerGen 是一个<strong>运行时监控系统</strong>，不训练或更新Agent模型。模型仍根据用户请求、工具描述和历史记录提出调用；SteerGen 在工具执行前拦截调用，读取当前事务状态并检查策略。通过后，工具调用及环境返回的事件进入后续轨迹；未通过时，调用不执行，模型根据反馈重新生成。</p>
+<p>系统分为离线和在线两部分：离线将业务策略编译为自动机及查询表；在线利用表检查调用，并在需要时生成纠错建议。图1展示了两部分如何衔接。</p>
+<p><img alt="图1：SteerGen的离线编译、在线拦截与反馈流程" src="https://arxiv.org/html/2612.39241v1/SteerGenOverview.png" /></p>
+<h3>用只写一次的寄存器表达跨步骤规则</h3>
+<p>SteerGen 首先需要一种策略语言，既能描述动作顺序，也能关联不同时刻的数据。普通有限轨迹时序逻辑可以表达“下单后最终要买保修”，却不能直接比较两次调用中来自无限取值域的设备价格和保修价格。</p>
+<p>为此，研究者设计了 <strong>WO-TDL</strong>。它把策略分成事件及其数据条件、事件到时序命题的映射、时序公式三部分。事件中的数据又分为两类：</p>
+<ul>
+<li><strong>持久值</strong>：需要跨事件比较，如用户角色、设备型号和订单价格，存入固定数量的寄存器。</li>
+<li><strong>局部值</strong>：只参与当前事件判断，如一次订单中的配件数量，不必长期保存。</li>
+</ul>
+<p>寄存器遵守“只写一次”规则：首次写入后可以读取，也允许再次写入相同值，但不能改成不同值。系统还可以按用户等标识符切分相互独立的事务，为每个事务维护各自的寄存器。</p>
+<p>以设备预订为例，下单事件写入设备型号和价格，购买保修时读取型号，以检查是否选择了该设备要求的保修等级。动作顺序则交给时序公式，例如：</p>
+$$\mathbf{G}(\mathsf{Order}\to\mathbf{F}\,\mathsf{BuyWarranty})$$
+
+<p>这条规则表示：在轨迹的每个位置，只要发生下单，之后最终就要出现购买保修的事件。设备价格、保修等级等具体数据条件则由事件条件和寄存器负责。</p>
+<p>这种设计有明确边界：跨事件共享的数据必须适合只写一次的表示方式，用户标识切分也依赖不同事务可以独立监控。</p>
+<h3>不只检查当前动作，还检查能否合规收尾</h3>
+<p>仅判断当前调用是否满足即时条件仍然不够。假设学生余额为0、预算为1000元，设备价格为980元，看似可以下单；但该设备强制要求120元的保修，最终总价会超预算，而学生不允许超额。若等到购买保修或结账时才发现问题，前面的决策已经把事务带入死胡同。</p>
+<p>SteerGen 因此检查的是<strong>可扩展性</strong>。对于当前轨迹 $\boldsymbol{u}$ 和策略 $\varphi$，它询问是否存在后续事件序列 $\boldsymbol{v}$，使整条轨迹合规：</p>
+$$\mathsf{Ext}_{\varphi}(\boldsymbol{u})\iff\exists\,\boldsymbol{v}\in\mathcal{E}^{*}.\;\boldsymbol{u}\cdot\boldsymbol{v}\models\varphi$$
+
+<p>这个判断不要求当前轨迹已经完成，而是要求它至少还有一种合规收尾方式；对候选调用，则检查把该调用接到轨迹之后是否仍满足这一条件。</p>
+<p>可扩展性为什么能够判定？WO-TDL 将时序公式编译成确定性有限自动机，用状态 $q$ 记录时序进度，并用集合 $B$ 和赋值 $\nu$ 记录哪些寄存器已写入及其值。由于寄存器不能被改写，如果一段候选后续轨迹再次回到相同的 $(q,B)$，其寄存器值也相同，中间的循环就可以删除。</p>
+<p>设自动机状态集合为 $Q$、寄存器集合为 $\mathcal R$，若存在合规后续，论文证明必定存在长度有界的后续：</p>
+$$|\boldsymbol{v}|\leq|Q|\cdot\bigl(|\mathcal{R}|-|B|+1\bigr)$$
+
+<p>这意味着系统不必搜索任意长的未来轨迹，而可以对有限长度内的可能路径构造判定公式。</p>
+<p>离线阶段，SteerGen 按自动机状态和已写寄存器集合建立可扩展性表，逐层组合事件条件和可到达状态。如果底层数据理论支持<strong>量词消去</strong>，表中的未来事件变量可提前消除。在线时，系统只需将候选调用映射到下一状态，再用具体寄存器值计算表项，无须为每次可扩展性判定调用求解器；不满足量词消去条件时，则不能获得这一无求解器优势。</p>
+<h3>拒绝之后，生成可执行的纠错方向</h3>
+<p>判定只能告诉Agent“这一步不能走”，反馈机制要回答“接下来还能怎么走”。SteerGen 根据同一套策略和表，依次寻找三类信息：</p>
+<ul>
+<li><strong>替换参数</strong>：同一个工具现在能否用其他参数调用？在超预算例子中，系统可以给出价格更低、仍能完成后续保修的设备选项。</li>
+<li><strong>不可发生</strong>：如果当前没有可用参数，检查该工具是否可能出现在任何合规后续中。例如事务已经结束后，再次下单可能在所有合规路径中都不被允许。</li>
+<li><strong>前置步骤</strong>：如果目标调用以后仍可能发生，则在设定深度内寻找最短动作序列。例如先购买保修，再提交最终结账；必要时也可指出阻止调用的策略条款。</li>
+</ul>
+<p>替换参数的计算直接复用可扩展性表。对候选工具的一个可能转移 $m$，系统查找能同时满足事件条件和后续可扩展性的参数：</p>
+$$\mathsf{M}_{m}(\nu,\boldsymbol{y},\boldsymbol{z})\;\wedge\;\mathsf{Ext}_{\delta(q,\overline{\gamma}),\,B\cup\mathcal{R}^{\downarrow}_{a}}(\nu,\boldsymbol{y})$$
+
+<p>其中 $\boldsymbol y$ 和 $\boldsymbol z$ 分别代表新写入的寄存器值与局部参数；满足该公式的一组取值，就是一组可被当前检查接受的调用参数。<strong>在线判定可不调用求解器，不等于所有反馈生成都无需求解器</strong>：提取具体替代参数和动作序列时，系统仍会使用求解器。</p>
+<p>这里的普通可扩展性对未来事件采用“存在一种结果”的判断；如果合规完成依赖用户授权等环境事件，就隐含环境配合。论文还给出对抗环境的扩展，把Agent与环境建模为双方博弈，检查Agent能否面对声明范围内的环境回答仍保证合规收尾。</p>
+<h2>三、实验</h2>
+<p>实验在 <strong>τ²-bench</strong> 的航空、通信两个领域，以及 <strong>MANTRA</strong> 的三个领域进行，使用 Qwen3-8B 和五个闭源GPT模型。各组使用相同模型、工具、系统提示词和预算。任务完成率由基准自身评估；违规率则把执行轨迹重新交给SteerGen编译的监控器检查，因而只覆盖已编码的规则。</p>
+<p>对比对象包括不加护栏的Agent、提供判定理由的 DynaGuard，以及拒绝时不给解释的形式化检查器 Agent-C。研究者使用工具将自然语言策略转为形式化规则，再进行人工核对和修正；依赖自由文本理解的部分规则没有编码进监控器。</p>
+<p>在 τ²-bench 的通信任务中，使用 GPT-5.6 Sol 时，SteerGen 的任务完成率为 <strong>83.33%</strong>，最强基线为 <strong>64.91%</strong>，相差 <strong>18.42pp</strong>；pp表示百分点。MANTRA 的 operations 任务中，Qwen3-8B 配合 SteerGen 达到 <strong>57.45%</strong>，最强基线为 <strong>40.43%</strong>，相差 <strong>17.02pp</strong>。SteerGen 在已编码策略上的违规率为0，但这不等于所有自然语言规则都得到保证，也不等于任务全部完成。MANTRA 的一个模型与领域组合中，不加护栏的基线完成率高出 SteerGen 2.33个百分点，但其违规率也超过11%。</p>
+<p>为单独检验反馈的作用，研究者比较了使用相同监控器、但只告知模型“调用被拒绝”的版本。30组领域与模型组合中，可操作反馈在26组提高完成率、4组持平；其中 MANTRA 的 sneaky-sasquatch 任务使用 Qwen3-8B 时，完成率从 <strong>55.81%</strong> 提高到 <strong>72.09%</strong>。</p>
+<p>运行时间方面，论文报告的在线检查开销按<strong>整条轨迹</strong>统计：实验中检查一条轨迹的所有动作平均不足5毫秒，为被拒绝动作生成反馈平均不足75毫秒。离线构建可扩展性表每个领域最多约3分钟；反馈表构建时间更长，可按动作并行。</p>
+<p><strong>论文标题</strong>：Don't Just Flag Errors, Show Models a Way Forward - SteerGen: Steering LLM agents with data-temporal policies</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.39241.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-28_Dont-Just-Flag-Errors-Show-Models-a-Way-Forward---SteerGen-Steering-LLM-agents-with-data-temporal-po.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-28_Dont-Just-Flag-Errors-Show-Models-a-Way-Forward---SteerGen-Steering-LLM-agents-with-data-temporal-po.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
