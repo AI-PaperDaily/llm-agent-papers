@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focal Credit Assignment for Ultra Long-Horizon Agentic Reinforcement Learning</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">Focal Credit Assignment for Ultra Long-Horizon Agentic Reinforcement Learning</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2027-01-01</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>微软等提出FocalRL：针对关键错误进行局部强化学习，BrowseComp准确率达57.9%</h1>
+<h2>一、引言</h2>
+<p>深度研究和软件工程Agent需要反复调用工具、读取反馈，再决定下一步行动。一条任务轨迹可能包含数百轮交互，而训练时往往只能根据最终答案是否正确，或代码是否通过测试，给出一个结果奖励。</p>
+<p>常用的GRPO会让同一条轨迹中的所有模型生成动作共享这个奖励对应的优势值。问题是，失败轨迹并非每一步都错：Agent可能在早期遗漏证据，后面采取了正确补救，却仍因前面的错误受到惩罚；反过来，一个错误也可能被后续操作偶然弥补。</p>
+<p>FocalRL针对的是<strong>训练阶段的长程信用分配</strong>。它先从失败轨迹中定位关键错误，再回到错误发生前的状态，采样短距离续写，并根据纠错情况打分。局部反馈与完整任务的结果奖励共同用于更新Agent策略，让训练更关注真正影响任务成败的决策。</p>
+<h2>二、核心方法</h2>
+<p>FocalRL训练的仍是执行搜索或编码任务的语言模型，而不是新增一套运行时Agent架构。训练时，模型先针对任务生成一组完整交互轨迹；其中的失败轨迹用于寻找可修复的错误，错误前的状态又产生一组局部续写。完整轨迹按任务结果打分，局部续写按纠错标准打分，两类数据共同参与策略模型的参数更新。</p>
+<p><img alt="图3：FocalRL结合完整轨迹与局部纠错轨迹进行训练" src="https://arxiv.org/html/2612.37570v1/FocalRL_cropped.png" /></p>
+<h3>长轨迹中的奖励为何会错配</h3>
+<p>在Agent交互中，模型根据任务和已有历史，生成推理内容与动作；环境执行动作后返回观察，观察再进入下一轮上下文。整条轨迹结束后，任务正确性或测试结果形成最终奖励。</p>
+<p>对于同一任务采样的 $G$ 条轨迹，GRPO用组内平均奖励衡量每条轨迹的相对表现。设第 $i$ 条轨迹的奖励为 $R(\xi_i)$，组内均值为 $\mu_R$，其优势值为：</p>
+$$
+A_i=R(\xi_i)-\mu_R
+$$
+
+<p>这个优势值会分配给轨迹中所有由策略生成的token；如果组内奖励完全相同，就没有有效的相对训练信号。</p>
+<p>为了分析这种分配为什么不够准确，研究者引入状态价值 $V(H_t)$ 和动作价值 $Q(H_t,\tau_t,a_t)$：前者表示从当前历史继续完成任务的期望奖励，后者表示在当前历史采取指定动作后的期望奖励。轨迹优势可近似分解为：</p>
+$$
+A_i\approx
+\underbrace{Q(H_t,\tau_t,a_t)-V(H_t)}_{\text{当前动作的信用}}
++\underbrace{V(H_t)-V(H_0)}_{\text{历史偏移}}
++\underbrace{R(\xi_i)-Q(H_t,\tau_t,a_t)}_{\text{后续采样噪声}}
+$$
+
+<p>这个分解说明，最终奖励除了反映当前动作的作用，还混入了此前历史造成的价值变化，以及后续动作和环境反馈带来的随机性。</p>
+<p>研究者对100条失败轨迹的1,833个前缀分别采样续写，观察到：失败轨迹的平均状态价值随交互推进而下降；较早前缀的后续结果波动通常更大；多数动作引起的价值变化较小，明显下降集中在少数动作附近。</p>
+<p><img alt="图2(a)：失败轨迹中的平均状态价值变化" src="https://arxiv.org/html/2612.37570v1/a_value.svg" /></p>
+<p><img alt="图2(b)：不同轨迹前缀的后续结果波动" src="https://arxiv.org/html/2612.37570v1/b_rollout_noise.svg" /></p>
+<p><img alt="图2(c)：相邻动作造成的价值变化分布" src="https://arxiv.org/html/2612.37570v1/c_value_changes.svg" /></p>
+<p>这些观察引出了方法重点：不必对每一步都做昂贵的价值估计，而是寻找可能造成显著损失的少数决策，在附近提供更有针对性的训练信号。</p>
+<h3>回到关键错误之前，重新采样局部行动</h3>
+<p>FocalRL使用一个大模型作为<strong>错误定位器</strong>。对一条失败轨迹，定位器同时读取原任务、标准答案，以及同一在线采样组中的成功参考轨迹，输出错误位置和一份纠错标准。若组内没有成功轨迹，该组不构造局部采样。</p>
+<p>定位后，训练系统恢复到错误动作之前的历史和交互状态，从这里重新采样一组续写。原来的历史只作为上下文，不参与这组局部样本的损失计算；模型更新针对新生成的内容。</p>
+<p>每条局部续写都有交互轮数上限：太短可能看不到纠错进展，太长则可能混入与原错误无关的后续行为。同一组续写从相同历史出发，使组内比较不再把错误点之前的历史差异当成区别；缩短评价范围也有助于减少后续随机事件的干扰，但不能消除局部续写本身的随机性。</p>
+<p>标准答案和成功参考只用于训练时的定位与监督，测试时不需要提供给Agent。</p>
+<h3>用纠错标准给短续写打分</h3>
+<p>局部续写通常还没有完成整个任务，因此不能直接用最终答案判分。定位器生成的标准包含两个条件：<strong>避免原错误</strong>，以及<strong>采取有效的纠正行动</strong>。另一个大模型作为过程奖励模型，根据这两项检查续写：</p>
+$$
+R(\xi^{\mathrm{loc}})=
+\begin{cases}
+0,&\text{未避免原错误},\\
+\frac{1}{2},&\text{仅避免原错误},\\
+1,&\text{避免原错误且采取有效纠正行动}。
+\end{cases}
+$$
+
+<p>这个奖励区分了“继续犯错”“停止犯错”和“实际朝正确方向修复”三种情况。</p>
+<p>例如，一个搜索Agent错误地将目标社交网络认作LinkedIn。局部续写若继续沿用这一假设，得0分；若识别出Facebook，但没有核实名称来源，得0.5分；若继续核实其与大学通讯录的关联，则得1分。</p>
+<p><img alt="图6：搜索任务中三种局部纠错结果的评分" src="https://arxiv.org/html/2612.37570v1/case-study-linkedin.svg" /></p>
+<p>训练时，完整轨迹组和局部轨迹组分别计算组内相对优势，再合并用于GRPO更新。损失按token平均，因此两类数据的权重与各自参与训练的token数量有关。局部奖励只是任务成功的代理信号：定位或评分不准时，纠错方向也可能偏离最终目标。</p>
+<h2>三、实验</h2>
+<p>实验覆盖深度研究和软件工程两类长程任务。深度研究Agent使用Qwen3.5-4B和9B，先用12K条教师轨迹进行监督微调，再进行强化学习；软件工程Agent使用Qwen3.5-4B，直接进行强化学习。深度研究的局部续写最多5轮，软件工程最多20轮。</p>
+<p>在完整BrowseComp测试集上，FocalRL-9B的准确率为<strong>57.9%</strong>，同一评测设置下的9B GRPO基线为43.5%，相差14.4个百分点。软件工程方面，Qwen3.5-4B在SWE-bench Verified上的任务解决率从GRPO的39.0%升至44.0%；在SWE-bench Lite上从31.3%升至37.7%。这些结果说明，收益不仅出现在搜索任务中。</p>
+<p>为检验是否只是增加分支采样带来收益，研究者在4B深度研究模型上比较了Tree-GRPO、ARPO，以及同样定位错误但续写至任务结束、使用最终奖励的FocalRL-Full。各方法从同一检查点出发，额外采样的token预算大致相同。最后10个训练步骤中，FocalRL的平均准确率为42.9%，分别比三种方法高7.6、10.6和6.6个百分点，支持“关键位置加局部奖励”的组合优于这些对照设置。</p>
+<p><img alt="图4：不同信用分配方法的训练表现比较" src="https://arxiv.org/html/2612.37570v1/credit_assignment_four_panels.svg" /></p>
+<p>定位质量也影响结果。在9B深度研究消融中，使用同样的评分模型和局部轮数，把干预位置从随机选择换成模型定位，五项测试的平均准确率再提高7.40个百分点。即使定位器和评分模型都换成Qwen3.5-9B，FocalRL的五项平均表现仍比GRPO高4.8个百分点。过程评分与最终任务成功的一致性也并不完美：加入任务专属纠错标准后，区分成功与失败续写的AUC从0.60升至0.71。</p>
+<p><img alt="图5：使用纠错标准前后的过程评分与最终结果" src="https://arxiv.org/html/2612.37570v1/rubric_vs_direct_outcome_normalized.png" /></p>
+<p>训练成本方面，在80步深度研究实验中，使用9B模型作为定位器和评分模型时，估算总成本从GRPO的6,902.63美元增加到7,387.20美元，增幅7.0%；实测训练时间从32小时增加到40小时。这个成本结果对应的是较小定位器配置，不能直接套用到更强定位器的实验。</p>
+<p><strong>论文标题</strong>：Focal Credit Assignment for Ultra Long-Horizon Agentic Reinforcement Learning</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.37570.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-30_Focal-Credit-Assignment-for-Ultra-Long-Horizon-Agentic-Reinforcement-Learning.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-30_Focal-Credit-Assignment-for-Ultra-Long-Horizon-Agentic-Reinforcement-Learning.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
