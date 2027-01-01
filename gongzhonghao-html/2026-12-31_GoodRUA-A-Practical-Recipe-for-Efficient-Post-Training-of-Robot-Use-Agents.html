@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GoodRUA: A Practical Recipe for Efficient Post-Training of Robot-Use Agents</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #f59e0b;
+            --bg-start: #ffffff;
+            --bg-end: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-light: #94a3b8;
+            --card-bg: #ffffff;
+            --card-bg-light: #f1f5f9;
+            --border: rgba(148, 163, 184, 0.3);
+            --code-bg: rgba(99, 102, 241, 0.08);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.8;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateX(-4px);
+        }
+        
+        .back-link::before {
+            content: '←';
+            font-size: 1.1rem;
+        }
+        
+        .article-header {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .article-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .article-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .article-content {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-content h1 {
+            font-size: 1.6rem;
+            color: #1e293b;
+            margin: 40px 0 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--primary), transparent) 1;
+        }
+        
+        .article-content h2 {
+            font-size: 1.35rem;
+            color: #1e293b;
+            margin: 32px 0 16px;
+            padding-left: 16px;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .article-content h3 {
+            font-size: 1.15rem;
+            color: #6366f1;
+            margin: 28px 0 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--secondary);
+        }
+        
+        .article-content h4 {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin: 24px 0 10px;
+        }
+        
+        .article-content p {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul, .article-content ol {
+            margin: 20px 0;
+            padding-left: 28px;
+        }
+        
+        .article-content li {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+        
+        .article-content ul li::marker {
+            color: var(--primary);
+        }
+        
+        .article-content ol li::marker {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .article-content code {
+            background: var(--code-bg);
+            color: #4f46e5;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88em;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+        
+        .article-content pre {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        
+        .article-content pre::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .article-content pre code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .article-content blockquote {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 24px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        
+        .article-content blockquote p {
+            margin-bottom: 0;
+        }
+        
+        .article-content .table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .article-content th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white !important;
+            padding: 16px 20px;
+            text-align: left !important;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+        
+        .article-content td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            text-align: left !important;
+            font-size: 0.95rem;
+        }
+        
+        .article-content tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .article-content tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        
+        .article-content tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .article-content th,
+        .article-content td {
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        
+        .article-content th:last-child,
+        .article-content td:last-child {
+            border-right: none;
+        }
+        
+        .article-content a {
+            color: #6366f1;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .article-content a:hover {
+            color: #4f46e5;
+            border-bottom-color: #6366f1;
+        }
+        
+        .article-content hr {
+            border: none;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            margin: 40px 0;
+        }
+        
+        .article-content img {
+            max-width: 100%;
+            max-height: 600px;
+            width: auto;
+            height: auto;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            object-fit: contain;
+            display: block;
+        }
+        
+        .article-content strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        
+        .article-content em {
+            color: #8b5cf6;
+        }
+        
+        .highlight {
+            background: rgba(99, 102, 241, 0.08) !important;
+            border-radius: 12px;
+        }
+        
+        .article-links {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 48px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .article-links h3 {
+            font-size: 1.1rem;
+            color: #1e293b;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .links-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: #f1f5f9;
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .link-icon {
+            font-size: 1.2rem;
+        }
+        
+        .link-text {
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content, .article-links {
+                padding: 28px 24px;
+            }
+            
+            .links-grid {
+                flex-direction: column;
+            }
+            
+            .link-item {
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 16px;
+            }
+            
+            .article-header, .article-content {
+                padding: 28px 24px;
+            }
+            
+            .article-title {
+                font-size: 1.6rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .article-meta {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="../index.html" class="back-link">
+            ← 返回首页
+        </a>
+        
+        <header class="article-header">
+            <div class="header-content">
+                <span class="platform-badge">📝 公众号深度解读</span>
+            </div>
+            <h1 class="article-title">GoodRUA: A Practical Recipe for Efficient Post-Training of Robot-Use Agents</h1>
+            <div class="article-meta">
+                <span class="meta-item">📅 2027-01-02</span>
+            </div>
+        </header>
+        
+        <article class="article-content">
+            <h1>AI 2 Robotics 的 GoodRUA：优化机器人Agent后训练，LIBERO成功率达98.50%</h1>
+<h2>一、引言</h2>
+<p>机器人使用智能体（Robot-Use Agent，RUA）让视觉语言模型根据图像和任务指令生成代码，通过工具完成感知、几何计算和机械臂控制。每次工具执行后，模型再观察环境、调整下一步动作，直到任务结束。</p>
+<p>这类智能体可以通过在线强化学习，从试错中提升操作能力。但当环境只在任务结束时给出成功或失败的二值奖励时，训练容易遇到两种浪费：已经掌握的场景反复成功，难场景又可能一直失败。两种情况下，同组轨迹都缺少可用于比较的差异。</p>
+<p><strong>GoodRUA</strong>针对这一后训练过程，重新安排场景采样，并用教师纠正学生在困难任务中的中间错误；视觉增强则用于改善模型对画面变化的适应性。它不是新的机器人控制架构，而是一套围绕在线训练效率和泛化能力的实践方案。</p>
+<h2>二、核心方法</h2>
+<p>GoodRUA从已有的监督微调模型出发训练。每轮采样时，学生模型从某个初始场景开始，接收多视角图像和工具反馈，生成动作代码；工具执行后返回新观察，模型继续行动，最终得到一条成功或失败的轨迹。</p>
+<p>训练系统为同一场景采集多条轨迹，用组内相对表现更新学生参数。GoodRUA改变的是：<strong>优先采集哪些场景、如何给困难场景补充监督，以及怎样在采样和更新之间保持视觉输入一致</strong>。更新后的参数再异步同步给采样模型，进入下一轮交互。</p>
+<p><img alt="图1：GoodRUA的采样、纠正监督与联合训练流程" src="https://arxiv.org/html/2612.44628v1/fig1_en.png" /></p>
+<h3>从“过滤无效轨迹”改为优先采样有效场景</h3>
+<p>基础训练方法是<strong>组相对策略优化</strong>（GRPO）。对同一初始场景，系统采样$G$条轨迹，依据终止奖励$r_j\in\{0,1\}$计算每条轨迹的相对优势：</p>
+$$
+\hat{A}_{j}=\frac{r_{j}-\bar r}{\hat{\sigma}_{r}+\varepsilon}
+$$
+
+<p>其中$\bar r$和$\hat{\sigma}_r$分别是组内奖励均值和样本标准差，$\varepsilon$用于数值稳定；成功与失败共存时，模型才能从组内比较得到区分信号。</p>
+<p>参数更新只针对模型生成的动作token，不把环境观察或工具反馈当作模型输出。设$\rho$为当前策略与采样策略的动作token概率之比，$O_{b,j}$为动作token集合，$Z$为其总数，实际优化目标是：</p>
+$$
+\mathcal{L}_{\mathrm{GRPO}}(\theta)=
+-\frac{1}{Z}\sum_{b=1}^{B}\sum_{j=1}^{G}\sum_{i\in O_{b,j}}
+\min\!\left(\rho_{b,j,i}\hat A_{b,j},
+\operatorname{clip}(\rho_{b,j,i},1-\epsilon_{\mathrm{clip}},1+\epsilon_{\mathrm{clip}})\hat A_{b,j}\right)
+$$
+
+<p>这个目标用轨迹的相对优势调整动作概率，并通过裁剪限制单次更新幅度；每次更新收集$B$个成功与失败混合的有效组。</p>
+<p>问题在于，全成功组和全失败组的相对优势都为零。假设某场景单次成功概率为$p$，且同组采样条件独立，得到混合组的概率为：</p>
+$$
+P_{\mathrm{mix}}=1-p^{G}-(1-p)^{G}
+$$
+
+<p>这意味着成功率接近零或一的场景都难以产出有效组，成功率处于中间的场景通常更值得采样。</p>
+<p>Fast-RUA会过滤全成功和全失败组，但过滤发生在交互完成之后，仿真开销已经产生。GoodRUA的<strong>动态配额采样</strong>则根据每个场景最近一组自主轨迹的成功数，将场景分为四类：中等成功、接近饱和、全成功或尚未采样、全失败。系统给四类分配采样配额，重点照顾前两类，同时保留对其他场景的覆盖和探索。</p>
+<p>最近一组结果只是当前能力的粗略信号。为避免少数高产场景被反复抽中，调度器设置场景冷却期，并限制单个任务在一批请求中的占比。当请求的高产类别暂时不可用时，它允许在两个高产类别之间回退，并在限定范围内放宽冷却。候选场景按以下代价选择：</p>
+$$
+J_u(s\mid d)=2\Delta_u(s)+\mathbb{I}[b_u(s)\neq d]
+$$
+
+<p>其中$\Delta_u(s)$是剩余冷却步数，$b_u(s)$是场景所属类别，$d$是本次请求类别；这个设计优先满足完整冷却，在冷却条件相同时再偏向请求类别。</p>
+<p>代价相同的候选者还会按近期产出有效组的任务和场景数量重排，减少训练信号过度集中。每组学生轨迹结束后，调度器先用结果更新场景类别，再过滤无效组，因此全成功和全失败结果仍能影响后续采样。</p>
+<h3>用纠正监督启动困难任务的探索</h3>
+<p>动态采样能减少浪费，却不能保证学生在始终失败的场景中找到第一次成功。GoodRUA为此加入<strong>纠正式在策略蒸馏</strong>：从学生自主交互产生的失败或偏离状态出发，让更强的教师接管并给出纠正动作；对早期就停滞的任务，教师也可从初始状态介入。</p>
+<p>教师只能使用与学生相同的可见RGB图像和工具反馈，不读取仿真器隐藏状态。纠正轨迹经过回放验证后进入监督数据，训练时只对接管后的教师动作token计算损失，学生此前的失败动作、观察和工具反馈都被遮罩；也可按任务限制监督步数。</p>
+<p>在触发蒸馏的更新步，系统把教师动作监督与GRPO放在同一次参数更新中：</p>
+$$
+\mathcal{L}_{u}(\theta)=
+\mathcal{L}_{\mathrm{GRPO}}(\theta)+
+\mathbb{I}_{u}\lambda_{u}\mathcal{L}_{\mathrm{sup},u}(\theta),
+\quad
+\mathcal{L}_{\mathrm{sup},u}(\theta)=
+-\frac{1}{|M_u|}\sum_{i\in M_u}\log\pi_\theta(y_i\mid h_i)
+$$
+
+<p>其中$M_u$只包含允许监督的教师动作token，$\mathbb{I}_u$控制是否触发监督，$\lambda_u$分段衰减；教师示范不进入学生轨迹的组内奖励，在线采样和评测也不需要教师提示。</p>
+<p>这种配合的目标是：先让学生在困难场景中获得自主成功的机会，随后由动态采样捕捉新出现的混合组，继续通过强化学习改进。</p>
+<h3>让组内比较使用一致的视觉扰动</h3>
+<p>为了提升视觉鲁棒性，GoodRUA在训练采样时加入亮度、对比度、弱噪声和模糊扰动。关键不是每条轨迹各自随机增强，而是<strong>同组轨迹共享一套扰动参数</strong>，减少组内比较受到视觉难度差异的干扰。</p>
+<p>增强后的图像会被缓存，并在策略更新时重用，避免采样策略和当前策略基于不同增强图像计算概率比。评测时不启用训练增强。</p>
+<h2>三、实验</h2>
+<p>实验覆盖LIBERO四个套件的40个操作任务，每个任务的50个初始场景划分为40个训练场景和10个留出验证场景。泛化测试使用LIBERO-PRO和LIBERO-Plus的固定扰动设置，分别包含160和280个评测回合。</p>
+<p>主要对照从相同的Fast-RUA-27B-SFT检查点出发，在同一硬件集群上训练200步，每步收集8个有效混合组。比较对象是Fast-RUA在线GRPO；GoodRUA同时启用动态采样、视觉增强和针对6个困难长程任务的纠正监督。</p>
+<p><img alt="图2：有效混合组比例与训练耗时对比" src="https://arxiv.org/html/2612.44628v1/fig2_en.svg" /></p>
+<p>首先看训练效率：整个训练期间，Fast-RUA的累计有效混合组比例为17.87%，GoodRUA为51.02%；平均每步等待采样时间从463.37秒降至137.68秒，对应<strong>3.37倍采样加速</strong>。包含等待与参数更新的平均每步训练时间从567.24秒降至233.98秒，对应2.42倍整体训练加速。这些数字衡量的是训练过程，不是部署时单次动作推理加速。Fast-RUA缺少第190步日志，累计节省时间按匹配的199步统计。</p>
+<p>再看任务表现：第200步时，GoodRUA在LIBERO、PRO和Plus上的成功率分别为98.50%、88.12%和86.79%，相对Fast-RUA的92.00%、84.38%和83.93%，分别提高6.50、3.75和2.86个<strong>百分点</strong>。GoodRUA在6.28小时达到92%以上的LIBERO验证成功率；Fast-RUA在31.36小时达到92%，前者约快5倍。</p>
+<p><img alt="图3：LIBERO验证成功率与扰动维度表现" src="https://arxiv.org/html/2612.44628v1/fig3_en.svg" /></p>
+<p>消融实验支持采样多样性的重要性：去掉近期多样性重排后，有效组比例从51.02%降至47.58%，LIBERO成功率从98.50%降至96.25%。另一个同时去掉失败状态接管和早期覆盖的变体，在最难的底层抽屉任务上，200步内采样的512条自主轨迹均未成功；完整GoodRUA则在该任务出现自主成功后，验证结果达到9/10。由于该变体同时改变了两项设置，结果不能只归因于教师接管。</p>
+<p>泛化收益也并非覆盖所有扰动：在11个标准变化维度中，GoodRUA相对Fast-RUA有8项提高、3项下降；下降项包括目标变化、相机视角和语言指令。实验均在仿真基准内完成，不能直接推断真实机器人上的收益。</p>
+<p><strong>论文标题</strong>：GoodRUA: A Practical Recipe for Efficient Post-Training of Robot-Use Agents</p>
+<p>欢迎投稿！欢迎合作！</p>
+        </article>
+        
+        
+        <div class="article-links">
+            <h3>📎 相关资源</h3>
+            <div class="links-grid">
+
+                <a href="https://arxiv.org/pdf/2612.44628.pdf" class="link-item" target="_blank">
+                    <span class="link-icon">📄</span>
+                    <span class="link-text">论文 PDF</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/gongzhonghao/2026-12-31_GoodRUA-A-Practical-Recipe-for-Efficient-Post-Training-of-Robot-Use-Agents.md" class="link-item" target="_blank">
+                    <span class="link-icon">📝</span>
+                    <span class="link-text">公众号原文</span>
+                </a>
+
+                <a href="https://github.com/AI-PaperDaily/llm-agent-papers/blob/main/xiaohongshu/2026-12-31_GoodRUA-A-Practical-Recipe-for-Efficient-Post-Training-of-Robot-Use-Agents.md" class="link-item" target="_blank">
+                    <span class="link-icon">📕</span>
+                    <span class="link-text">小红书原文</span>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
